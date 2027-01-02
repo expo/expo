@@ -1398,16 +1398,8 @@ struct JavaScriptRuntimeTests {
       return (weakResolveObj, weakRejectObj)
     }
 
-    // Flush the two queued `createAsyncFunction` kickoff tasks on the JS thread so both async
-    // bodies start and suspend on their gates while their `PromiseSettler`s stay registered.
-    let kickoffsQueued = await testRuntime.scheduler.run {
-      let queued = holder.waitUntilCount(2)
-      holder.runAll()
-      return queued
-    }
-    try #require(kickoffsQueued)
-
-    // Unblock both off-thread; each calls `settler.resolve` / `settler.reject`, tracking its payload in
+    // Both async bodies started during the calls and are suspended on their gates, while their
+    // `PromiseSettler`s stay registered. Unblock both off-thread; each calls `settler.resolve` / `settler.reject`, tracking its payload in
     // `PendingSettlePayloads` and queueing a settle task on `holder`.
     resolveGate.continuation.yield()
     resolveGate.continuation.finish()
@@ -1455,6 +1447,37 @@ struct JavaScriptRuntimeTests {
     withExtendedLifetime(holder) {}
   }
 
+  @Test(.timeLimit(.minutes(1)))
+  func `async function reaches the main actor while the JavaScript thread is busy`() async throws {
+    // The scheduler holds its tasks, like React's scheduler does until the current JavaScript work ends.
+    let holder = HeldTaskScheduler()
+    let testRuntime = await ReleasableTestRuntime(
+      schedulerPointer: holder.opaquePointer,
+      dispatch: holdOnTestRuntime
+    )
+    defer {
+      holder.dropAll()
+    }
+    let started = DispatchSemaphore(value: 0)
+
+    let startedInTime = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      let fn = runtime.createAsyncFunction("mainActorFn") { _, _, _ in
+        return { _ in
+          await MainActor.run {
+            _ = started.signal()
+          }
+          return .undefined()
+        }
+      }
+      _ = try fn.call()
+      // Blocks the JavaScript thread, as a long render does.
+      return started.wait(timeout: .now() + 5) == .success
+    }
+    #expect(startedInTime)
+    await testRuntime.tearDown()
+  }
+
   @Test
   func `async function callable from JavaScript`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
@@ -1473,14 +1496,13 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
-  func `async function call dropped by a dying scheduler does not touch a freed runtime`() throws {
-    // Regression test for the reload crash (#47716): the React runtime scheduler tears down with
-    // async host function tasks still queued, and the dropped task closures used to own a copy of
-    // the arguments buffer (and `this`). Their `jsi::Value` destructors then ran wherever the
-    // dropped closures were released, against the already destroyed Hermes runtime — the
-    // `JavaScriptValuesBuffer.deinit` use-after-free. With the two-phase `AsyncHostFunctionClosure`,
-    // the decode happens within the host call and the scheduled task captures no JSI-owned values,
-    // so dropping it after teardown is harmless.
+  func `async function call leaves no task on a dying scheduler`() throws {
+    // Regression test for the reload crash (#47716): the React runtime scheduler tore down with
+    // async host function tasks still queued, and the dropped task closures owned a copy of the
+    // arguments buffer (and `this`). Their `jsi::Value` destructors then ran wherever the dropped
+    // closures were released, against the already destroyed Hermes runtime — the
+    // `JavaScriptValuesBuffer.deinit` use-after-free. The decode and the start of the body happen
+    // within the host call, so the call itself queues nothing that the scheduler could drop.
     heldSchedulerTasks.removeAll()
     do {
       let baseRuntime = JavaScriptRuntime()
@@ -1504,14 +1526,12 @@ struct JavaScriptRuntimeTests {
       let arguments = JavaScriptValuesBuffer.allocate(in: schedulerRuntime, capacity: 1)
       arguments.emplace(schedulerRuntime.createObject().takeValue(), at: 0)
       _ = try fn.call(arguments: arguments)
-      // The decode phase ran synchronously within the call; the async body is queued on the
-      // scheduler, emulating a task that React never gets to run before the reload.
-      #expect(heldSchedulerTasks.count == 1)
-      // Leaving the scope destroys the Hermes runtime (emulating the reload) while the scheduler
-      // still holds the task. The teardown sweep releases the promise's JSI state on this thread.
+      #expect(heldSchedulerTasks.isEmpty)
+      // Leaving the scope destroys the Hermes runtime (emulating the reload). The teardown sweep
+      // releases the promise's JSI state on this thread.
     }
-    // The dying scheduler drops the task without ever running it. Releasing the last reference to
-    // its closure must not touch the freed runtime — this is the crash point of #47716. Drained
+    // The dying scheduler drops the tasks that the teardown queued, if any, without ever running
+    // them. Releasing their closures must not touch the freed runtime. Drained
     // through a local copy defensively: releasing a task can schedule follow-up work (e.g. the
     // promise wrapper's deinit schedules its cleanup while its runtime is still alive), which
     // would append to `heldSchedulerTasks` while `removeAll()` is mutating it.
