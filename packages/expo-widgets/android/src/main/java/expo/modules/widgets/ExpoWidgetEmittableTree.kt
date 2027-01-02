@@ -119,13 +119,19 @@ private val DefaultUncheckedTrackColor = ColorProvider(Color(0xffe7e0ec))
 private class WidgetConverterContext(
   override val applicationContext: Context,
   val widgetSize: DpSize,
-  val source: InteractionSource
+  val source: InteractionSource,
+  val colorPass: WidgetColorPass? = null
 ) : ConverterContext {
   override val runtime: Runtime? = null
 }
 
-internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize): Emittable {
-  val converterContext = WidgetConverterContext(context, size, source)
+internal fun ReadableMap.toPeekRoot(
+  context: Context,
+  source: InteractionSource,
+  size: DpSize,
+  colorPass: WidgetColorPass? = null
+): Emittable {
+  val converterContext = WidgetConverterContext(context, size, source, colorPass)
   return EmittableColumn().also { root ->
     root.children += toPeekNodes(converterContext, source)
   }
@@ -224,7 +230,7 @@ private fun ReadableMap.toPeekText(converterContext: WidgetConverterContext): Em
     it.text = props.textContent()
     it.modifier = props.textModifier(converterContext)
     it.style = TextStyle(
-      color = props.color.toGlanceColorProvider() ?: typography?.color ?: TextDefaults.defaultTextColor,
+      color = props.color.toGlanceColorProvider(converterContext) ?: typography?.color ?: TextDefaults.defaultTextColor,
       fontSize = props.fontSize?.sp ?: typography?.fontSize,
       fontWeight = props.fontWeight?.toGlanceFontWeight() ?: typography?.fontWeight,
       fontStyle = props.fontStyle?.toGlanceFontStyle(),
@@ -249,7 +255,7 @@ private fun ReadableMap.toPeekImage(converterContext: WidgetConverterContext): E
     it.provider = provider
     it.modifier = props.imageModifier(converterContext)
     it.contentScale = props.contentScale.toGlanceContentScale()
-    it.colorFilterParams = props.tint.toGlanceColorProvider()?.let(::TintColorFilterParams)
+    it.colorFilterParams = props.tint.toGlanceColorProvider(converterContext)?.let(::TintColorFilterParams)
     it.alpha = props.alpha.coerceIn(0f, 1f)
   }
 }
@@ -310,7 +316,7 @@ private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, s
       else -> it
     }
   }
-  val contentColor = props.contentColorProvider()
+  val contentColor = props.contentColorProvider(converterContext)
   val textContent = children.textContent(converterContext) ?: props.label
   if (textContent != null && (children.isEmpty() || children.isTextOnlyContent())) {
     return EmittableButton().also {
@@ -330,8 +336,8 @@ private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, s
 
 private fun ReadableMap.toPeekCheckBox(converterContext: WidgetConverterContext): EmittableCheckBox {
   val props = props<CheckboxProps>(converterContext)
-  val checked = props.colors.checkedColor.toGlanceColorProvider() ?: DefaultCheckedColor
-  val unchecked = props.colors.uncheckedColor.toGlanceColorProvider() ?: DefaultUncheckedColor
+  val checked = props.colors.checkedColor.toGlanceColorProvider(converterContext) ?: DefaultCheckedColor
+  val unchecked = props.colors.uncheckedColor.toGlanceColorProvider(converterContext) ?: DefaultUncheckedColor
   return EmittableCheckBox(CheckboxDefaults.checkBoxColors(checked, unchecked)).also {
     it.checked = props.value
     it.modifier = props.modifiers.toPeekModifier(converterContext)
@@ -341,10 +347,10 @@ private fun ReadableMap.toPeekCheckBox(converterContext: WidgetConverterContext)
 private fun ReadableMap.toPeekSwitch(converterContext: WidgetConverterContext): EmittableSwitch {
   val props = props<SwitchProps>(converterContext)
   val colors = SwitchDefaults.switchColors(
-    checkedThumbColor = props.colors.checkedThumbColor.toGlanceColorProvider() ?: DefaultCheckedColor,
-    uncheckedThumbColor = props.colors.uncheckedThumbColor.toGlanceColorProvider() ?: DefaultUncheckedColor,
-    checkedTrackColor = props.colors.checkedTrackColor.toGlanceColorProvider() ?: DefaultCheckedTrackColor,
-    uncheckedTrackColor = props.colors.uncheckedTrackColor.toGlanceColorProvider() ?: DefaultUncheckedTrackColor
+    checkedThumbColor = props.colors.checkedThumbColor.toGlanceColorProvider(converterContext) ?: DefaultCheckedColor,
+    uncheckedThumbColor = props.colors.uncheckedThumbColor.toGlanceColorProvider(converterContext) ?: DefaultUncheckedColor,
+    checkedTrackColor = props.colors.checkedTrackColor.toGlanceColorProvider(converterContext) ?: DefaultCheckedTrackColor,
+    uncheckedTrackColor = props.colors.uncheckedTrackColor.toGlanceColorProvider(converterContext) ?: DefaultUncheckedTrackColor
   )
   return EmittableSwitch(colors).also {
     it.checked = props.value
@@ -369,8 +375,8 @@ private fun ReadableMap.toPeekLinearProgress(converterContext: WidgetConverterCo
     it.progress = props.progress ?: 0f
     it.indeterminate = props.progress == null
     it.modifier = props.modifiers.toPeekModifier(converterContext)
-    it.color = props.color.toGlanceColorProvider() ?: it.color
-    it.backgroundColor = props.trackColor.toGlanceColorProvider() ?: it.backgroundColor
+    it.color = props.color.toGlanceColorProvider(converterContext) ?: it.color
+    it.backgroundColor = props.trackColor.toGlanceColorProvider(converterContext) ?: it.backgroundColor
   }
 }
 
@@ -380,14 +386,14 @@ private fun ReadableMap.toPeekCircularProgress(converterContext: WidgetConverter
   if (progress == null) {
     return EmittableCircularProgressIndicator().also {
       it.modifier = props.modifiers.toPeekModifier(converterContext)
-      it.color = props.color.toGlanceColorProvider() ?: it.color
+      it.color = props.color.toGlanceColorProvider(converterContext) ?: it.color
     }
   }
   return determinateCircularProgressIndicatorEmittable(
     progress = progress,
     modifier = props.modifiers.toPeekModifier(converterContext),
-    color = props.color.toGlanceColorProvider() ?: ProgressIndicatorDefaults.IndicatorColorProvider,
-    trackColor = props.trackColor.toGlanceColorProvider() ?: ProgressIndicatorDefaults.BackgroundColorProvider
+    color = props.color.toGlanceColorProvider(converterContext) ?: ProgressIndicatorDefaults.IndicatorColorProvider,
+    trackColor = props.trackColor.toGlanceColorProvider(converterContext) ?: ProgressIndicatorDefaults.BackgroundColorProvider
   )
 }
 
@@ -395,7 +401,7 @@ private fun ReadableMap.toPeekLoadingIndicator(converterContext: WidgetConverter
   val props = props<LoadingIndicatorProps>(converterContext)
   return EmittableCircularProgressIndicator().also {
     it.modifier = props.modifiers.toPeekModifier(converterContext)
-    it.color = props.color.toGlanceColorProvider() ?: it.color
+    it.color = props.color.toGlanceColorProvider(converterContext) ?: it.color
   }
 }
 
@@ -424,7 +430,7 @@ private fun ModifierType.toPeekModifier(converterContext: WidgetConverterContext
     "fillMaxSize" -> asRecord<FillMaxSizeParams>(converterContext)?.let { GlanceModifier.fillMaxSize() }
     "fillMaxWidth" -> asRecord<FillMaxWidthParams>(converterContext)?.let { GlanceModifier.fillMaxWidth() }
     "fillMaxHeight" -> asRecord<FillMaxHeightParams>(converterContext)?.let { GlanceModifier.fillMaxHeight() }
-    "background" -> asRecord<BackgroundParams>(converterContext)?.color?.toGlanceColorProvider()
+    "background" -> asRecord<BackgroundParams>(converterContext)?.color?.toGlanceColorProvider(converterContext)
       ?.let { GlanceModifier.background(it) }
     "cornerRadius" -> asRecord<CornerRadiusParams>(converterContext)?.let { GlanceModifier.cornerRadius(it.radius.dp) }
     "clickable" -> asRecord<WidgetClickableParams>(converterContext)?.target?.let { target ->
@@ -444,7 +450,7 @@ private inline fun <reified T : Record> ModifierType.asRecord(converterContext: 
 
 private fun TextProps.textModifier(converterContext: WidgetConverterContext): GlanceModifier {
   var modifier = modifiers.toPeekModifier(converterContext)
-  background.toGlanceColorProvider()?.let {
+  background.toGlanceColorProvider(converterContext)?.let {
     modifier = modifier.background(it)
   }
   return modifier
@@ -463,7 +469,7 @@ private fun WidgetButtonProps.buttonModifier(converterContext: WidgetConverterCo
   } else {
     colors.disabledContainerColor ?: colors.containerColor
   }
-  color.toGlanceColorProvider()?.let {
+  color.toGlanceColorProvider(converterContext)?.let {
     modifier = modifier.background(it)
   }
   contentPadding?.let {
@@ -472,13 +478,13 @@ private fun WidgetButtonProps.buttonModifier(converterContext: WidgetConverterCo
   return modifier
 }
 
-private fun WidgetButtonProps.contentColorProvider(): ColorProvider? {
+private fun WidgetButtonProps.contentColorProvider(converterContext: WidgetConverterContext): ColorProvider? {
   val color = if (enabled) {
     colors.contentColor
   } else {
     colors.disabledContentColor ?: colors.contentColor
   }
-  return color.toGlanceColorProvider()
+  return color.toGlanceColorProvider(converterContext)
 }
 
 private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
@@ -490,8 +496,10 @@ private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
   )
 }
 
-private fun AndroidColor?.toGlanceColorProvider(): ColorProvider? {
-  return colorToComposeColorOrNull(this)?.let(::ColorProvider)
+private fun AndroidColor?.toGlanceColorProvider(converterContext: WidgetConverterContext): ColorProvider? {
+  val color = colorToComposeColorOrNull(this)
+  val colorPass = converterContext.colorPass ?: return color?.let(::ColorProvider)
+  return colorPass.provider(color)
 }
 
 private fun LayoutProps.toPeekHorizontalAlignment(): Alignment.Horizontal {
