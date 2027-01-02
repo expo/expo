@@ -154,7 +154,7 @@ rules:
   - patterns: ['packages/expo-localization/**']
     mentions: ['zoontek', 'vonovak']
   - patterns: ['packages/expo-location/**']
-    mentions: ['behenate', 'lukmccall']
+    mentions: ['HubertBer', 'Wenszel']
   - patterns: ['packages/expo-mail-composer/**']
     mentions: ['brentvatne', 'alanjhughes']
   - patterns: ['packages/expo-maps/**']
