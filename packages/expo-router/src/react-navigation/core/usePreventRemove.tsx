@@ -121,7 +121,17 @@ export function usePreventRemove(
         data: event.data,
         repeat: () => {
           disablePrevention();
-          navigation.dispatch(event.data.action);
+          const { action } = event.data;
+          // A route key from this screen does not belong to the target navigator.
+          if (
+            action.source === undefined &&
+            action.target !== undefined &&
+            action.target !== navigation.getState()?.key
+          ) {
+            navigation.dispatch({ ...action, source: undefined });
+          } else {
+            navigation.dispatch(action);
+          }
         },
       });
     }
