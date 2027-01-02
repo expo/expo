@@ -18,7 +18,10 @@ struct BirthdayMapper: PropertyMapper {
     guard let value = value else {
       return nil
     }
-    return try value.toDateComponent()
+    var dateComponents = try value.toDateComponent()
+    // Without a calendar, the system contact form shows a birthday with a year as empty.
+    dateComponents.calendar = Calendar(identifier: .gregorian)
+    return dateComponents
   }
 
   private func toDto(value: DateComponents?) -> ContactDateNext? {

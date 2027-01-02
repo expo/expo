@@ -119,6 +119,27 @@ export async function test(t: JasmineInterface) {
       t.expect(fetchedDetails.urlAddresses[0].url).toBe(contactDetails.urlAddresses[0].url);
     });
 
+    if (Platform.OS === 'ios') {
+      t.it('should create a contact with birthdays', async () => {
+        const birthday = { year: 1990, month: 5, day: 15 };
+        const nonGregorianBirthday = {
+          year: 5750,
+          month: 3,
+          day: 15,
+          calendar: NonGregorianCalendar.hebrew,
+        };
+        const contact = await Contact.create({
+          givenName: 'Birthday',
+          birthday,
+          nonGregorianBirthday,
+        });
+        contacts.push(contact);
+
+        t.expect(await contact.getBirthday()).toEqual(birthday);
+        t.expect(await contact.getNonGregorianBirthday()).toEqual(nonGregorianBirthday);
+      });
+    }
+
     t.it('should create a contact with an image', async () => {
       const url = 'https://picsum.photos/200';
       const response = await fetch(url);
@@ -1303,6 +1324,28 @@ export async function test(t: JasmineInterface) {
       t.expect(familyName).toBe(null);
     });
 
+    if (Platform.OS === 'ios') {
+      t.it('.update({ birthday, nonGregorianBirthday })', async () => {
+        const birthday = { year: 1990, month: 5, day: 15 };
+        const nonGregorianBirthday = {
+          year: 5750,
+          month: 3,
+          day: 15,
+          calendar: NonGregorianCalendar.hebrew,
+        };
+        const contact = await Contact.create({ givenName: 'Birthday' });
+        contacts.push(contact);
+
+        await contact.update({ givenName: 'Birthday', birthday, nonGregorianBirthday });
+        t.expect(await contact.getBirthday()).toEqual(birthday);
+        t.expect(await contact.getNonGregorianBirthday()).toEqual(nonGregorianBirthday);
+
+        await contact.update({ givenName: 'Birthday' });
+        t.expect(await contact.getBirthday()).toBeNull();
+        t.expect(await contact.getNonGregorianBirthday()).toBeNull();
+      });
+    }
+
     t.it('.update({ company, jobTitle })', async () => {
       const contact = await Contact.create({
         company: 'InitialCompany',
@@ -1507,6 +1550,28 @@ export async function test(t: JasmineInterface) {
       t.expect(middleName).toBe('InitialMiddle');
       t.expect(familyName).toBe(null);
     });
+
+    if (Platform.OS === 'ios') {
+      t.it('.patch({ birthday, nonGregorianBirthday })', async () => {
+        const birthday = { year: 1990, month: 5, day: 15 };
+        const nonGregorianBirthday = {
+          year: 5750,
+          month: 3,
+          day: 15,
+          calendar: NonGregorianCalendar.hebrew,
+        };
+        const contact = await Contact.create({ givenName: 'Birthday' });
+        contacts.push(contact);
+
+        await contact.patch({ birthday, nonGregorianBirthday });
+        t.expect(await contact.getBirthday()).toEqual(birthday);
+        t.expect(await contact.getNonGregorianBirthday()).toEqual(nonGregorianBirthday);
+
+        await contact.patch({ birthday: null, nonGregorianBirthday: null });
+        t.expect(await contact.getBirthday()).toBeNull();
+        t.expect(await contact.getNonGregorianBirthday()).toBeNull();
+      });
+    }
 
     t.it('.patch({ company, jobTitle })', async () => {
       const contact = await Contact.create({
