@@ -71,7 +71,7 @@ final class LinkPreviewPathWalker {
     }
 
     if let tabBarController = tabBarController(from: view) {
-      let tabViews = tabBarController.viewControllers?.compactMap(\.view) ?? []
+      let tabViews = RNScreensTabCompat.tabViewControllers(of: tabBarController).compactMap(\.view)
       if let tabCursor = path.firstIndex(where: { route in
         tabViews.contains(where: { RNScreensTabCompat.routeKey(from: $0) == route.key })
       }) {
@@ -129,7 +129,7 @@ final class LinkPreviewPathWalker {
     }
 
     if let tabBarController = tabBarController(from: view) {
-      let tabViews = tabBarController.viewControllers?.compactMap { $0.view } ?? []
+      let tabViews = RNScreensTabCompat.tabViewControllers(of: tabBarController).compactMap(\.view)
       for routeIndex in path.indices.dropFirst(cursor) {
         guard
           let tabIndex = tabViews.firstIndex(where: {
