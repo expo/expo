@@ -1,6 +1,6 @@
 {
   "name": "expo-dev-menu-interface",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Interface for expo-dev-menu",
   "main": "index.js",
   "scripts": {

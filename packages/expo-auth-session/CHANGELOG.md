@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies. ([#55772](https://github.com/expo/expo/pull/55772))
+  - expo-crypto@59.0.1
+  - expo-constants@59.0.2
+  - expo-linking@59.0.2
+
 ## 59.0.2
 
 ### Patch Changes

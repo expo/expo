@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- [iOS] Catch C++ JSI exceptions in borrowed property, array, dictionary, tuple, and `forEachProperty` decoding so throwing getters and `Proxy` traps propagate as `JavaScriptError`. ([#55827](https://github.com/expo/expo/pull/55827) by [@alanjhughes](https://github.com/alanjhughes))
+- Updated dependencies. ([#55827](https://github.com/expo/expo/pull/55827))
+  - expo-dev-menu@59.0.2
+  - expo-manifests@59.0.1
+
 ## 59.0.4
 
 ### Patch Changes

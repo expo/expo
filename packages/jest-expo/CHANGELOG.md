@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Remove the hand-written mock of the `ExpoUI` module and the views of `@expo/ui`, which now has its own mocks in `mocks/native`. `requireNativeModule('ExpoUI')` now returns the module only in the code of `@expo/ui`. Other code gets it from `requireOptionalNative('@expo/ui')` on iOS. Like native, `requireOptionalNative('@expo/ui')` now returns `null` on Android. ([#55851](https://github.com/expo/expo/pull/55851) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.3
 
 ### Patch Changes

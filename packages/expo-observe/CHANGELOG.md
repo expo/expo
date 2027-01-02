@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- Updated dependencies. ([#55827](https://github.com/expo/expo/pull/55827))
+  - expo-eas-client@59.0.1
+  - expo-updates-interface@59.0.1
+
 ## 59.0.5
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal][Android] Return `android.net.Uri` from the native `downloadAsync` function instead of a string. JavaScript still receives a string. ([#55863](https://github.com/expo/expo/pull/55863) by [@barthap](https://github.com/barthap))
+- Updated dependencies.
+  - expo-constants@59.0.2
+  - @expo/image-utils@0.13.2
+
 ## 59.0.2
 
 ### Patch Changes

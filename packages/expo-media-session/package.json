@@ -1,6 +1,6 @@
 {
   "name": "expo-media-session",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Owns the audio session, audio focus and Now Playing for Expo packages.",
   "keywords": [
     "audio",

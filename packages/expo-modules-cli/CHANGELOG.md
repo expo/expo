@@ -1,5 +1,15 @@
 # expo-modules-cli
 
+## 0.6.1
+
+### Patch Changes
+
+- Add the `expo-modules mockgen` command, which generates the Jest mocks of the native API of an Expo module for jest-expo. `typegen` and `mockgen` leave out the properties and functions with a JS name that starts with `__`, because such a name is private to the package. Both commands also rename a parameter named `arguments` or `eval`, and give a repeated parameter name, such as a second `_`, a positional name, because strict mode code can't bind these names. ([#55848](https://github.com/expo/expo/pull/55848) by [@tsapeta](https://github.com/tsapeta))
+- Support `typegen.types` in `expo-module.config.json` to map external, platform convertible, `SharedRef<T>`, or unmodeled native types to inline TypeScript types or type-only imports (`{ from, name?, as? }`). ([#55952](https://github.com/expo/expo/pull/55952) by [@tsapeta](https://github.com/tsapeta))
+- `expo-modules typegen` declares the classes of `@ExpoModule(classes:)` as members of the module, like native. The generated type of the `ExpoUI` module now has its `ObservableState` and `WorkletCallback` classes. `typegen` and `mockgen` show a warning for a class in `classes:` that the scan didn't find, for example a class outside the scanned directories, because the module then has no member for it. ([#55894](https://github.com/expo/expo/pull/55894) by [@tsapeta](https://github.com/tsapeta))
+- Support configuring the `expo-modules typegen` output path via `typegen.output` in `expo-module.config.json`. ([#55949](https://github.com/expo/expo/pull/55949) by [@tsapeta](https://github.com/tsapeta))
+- Emit pure TypeScript types to `src/package.generated.ts` by default from `expo-modules typegen`: stop emitting a default `requireOptionalNative` export and render `Enumerable` enums as literal union types instead of runtime TS `enum`s. If migrating an existing `src/native.types.ts`, rename it to `src/package.generated.ts` before regenerating (to preserve top-level doc comments) or set `typegen.output` / `--out`, call `requireNative<NativePackage>(...)` (iOS-only) or `requireOptionalNative<NativePackage>(...)` in your package's own TypeScript code, and replace enum member references with literal values (per-case enum doc comments are no longer preserved on literal unions). ([#55954](https://github.com/expo/expo/pull/55954) by [@tsapeta](https://github.com/tsapeta))
+
 ## 0.6.0
 
 ### Minor Changes

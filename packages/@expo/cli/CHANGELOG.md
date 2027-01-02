@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- Cache serialized development server bundles per Metro graph and coalesce concurrent requests so unchanged reloads skip redundant builds while watched file changes and environment reloads revalidate cleanly. In benchmarks on a server-rendered app, unchanged dev reloads run up to 9.6× faster (eliminating redundant Metro builds), concurrent bursts after edits run up to 5.0× faster, and peak process RSS during bursts drops by ~38%. ([#56073](https://github.com/expo/expo/pull/56073) by [@ide](https://github.com/ide))
+- Fix `expo start` running out of memory as web server code is requested and edited, and fix requests failing when a file is saved while they run. Pages, loaders, API routes, and middleware now run in a worker thread that is replaced when their code changes.
+
+  Module state now persists between requests, as it does in production. State on `globalThis` resets when server code changes or an `.env` file reloads. Node.js worker limits apply: `process.chdir()` and process signal handlers are unavailable, and native add-ons must support multiple threads.
+
+  ([#56069](https://github.com/expo/expo/pull/56069) by [@ide](https://github.com/ide))
+
+- Updated dependencies. ([#56147](https://github.com/expo/expo/pull/56147), [#56069](https://github.com/expo/expo/pull/56069), [#55899](https://github.com/expo/expo/pull/55899))
+  - @expo/config-plugins@59.0.5
+  - expo-server@59.0.2
+  - @expo/require-utils@59.0.1
+  - @expo/metro-config@59.0.7
+  - @expo/config@59.0.5
+  - @expo/inline-modules@0.3.5
+  - @expo/prebuild-config@59.0.5
+  - @expo/router-server@59.0.5
+  - @expo/image-utils@0.13.2
+
 ## 59.0.6
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Limited databases, attached databases and extensions in Expo Go to the directories of the project and the bundled extensions, and fixed plain paths with percent escapes on Android. ([#56039](https://github.com/expo/expo/pull/56039) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix slower app startup when the app does not include sqlite-vec. Importing `expo-sqlite` searched the bundles of all loaded frameworks for the extension, which blocked the JavaScript thread for about 120 ms in one app on an iPhone 16 Pro. ([#56059](https://github.com/expo/expo/pull/56059) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.3
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Updated dependencies. ([#55827](https://github.com/expo/expo/pull/55827))
+  - expo-media-session@59.0.2
+
 ## 59.0.4
 
 ### Patch Changes
