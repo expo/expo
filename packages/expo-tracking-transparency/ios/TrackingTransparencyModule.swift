@@ -15,10 +15,11 @@ public class TrackingTransparencyModule: Module {
     return ASIdentifierManager.shared().advertisingIdentifier.uuidString
   }
 
+  // Not on the main actor: `trackingAuthorizationStatus` is a synchronous call to another process.
   @JS
-  @MainActor
   func getPermissionsAsync() async throws -> [String: Any] {
-    return try await withPermissionsContinuation { resolve, reject in
+    return try await withCheckedThrowingContinuation { continuation in
+      let (resolve, reject) = permissionBlocks(continuation)
       EXPermissionsMethodsDelegate.getPermissionWithPermissionsManager(
         appContext?.permissions,
         withRequester: TrackingTransparencyPermissionRequester.self,
@@ -28,10 +29,12 @@ public class TrackingTransparencyModule: Module {
     }
   }
 
+  // On the main actor: the request reads `UIApplication.applicationState`.
   @JS
   @MainActor
   func requestPermissionsAsync() async throws -> [String: Any] {
-    return try await withPermissionsContinuation { resolve, reject in
+    return try await withCheckedThrowingContinuation { continuation in
+      let (resolve, reject) = permissionBlocks(continuation)
       EXPermissionsMethodsDelegate.askForPermission(
         withPermissionsManager: appContext?.permissions,
         withRequester: TrackingTransparencyPermissionRequester.self,
@@ -41,18 +44,15 @@ public class TrackingTransparencyModule: Module {
     }
   }
 
-  @MainActor
-  private func withPermissionsContinuation(
-    _ body: (@escaping EXPromiseResolveBlock, @escaping EXPromiseRejectBlock) -> Void
-  ) async throws -> [String: Any] {
-    return try await withCheckedThrowingContinuation { continuation in
-      let resolve: EXPromiseResolveBlock = { result in
-        continuation.resume(returning: result as? [String: Any] ?? [:])
-      }
-      let reject: EXPromiseRejectBlock = { code, message, _ in
-        continuation.resume(throwing: Exception(name: code ?? "", description: message ?? "", code: code ?? ""))
-      }
-      body(resolve, reject)
+  private func permissionBlocks(
+    _ continuation: CheckedContinuation<[String: Any], any Error>
+  ) -> (EXPromiseResolveBlock, EXPromiseRejectBlock) {
+    let resolve: EXPromiseResolveBlock = { result in
+      continuation.resume(returning: result as? [String: Any] ?? [:])
     }
+    let reject: EXPromiseRejectBlock = { code, message, _ in
+      continuation.resume(throwing: Exception(name: code ?? "", description: message ?? "", code: code ?? ""))
+    }
+    return (resolve, reject)
   }
 }
