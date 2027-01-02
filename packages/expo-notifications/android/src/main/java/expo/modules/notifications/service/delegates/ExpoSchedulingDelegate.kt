@@ -67,7 +67,7 @@ class ExpoSchedulingDelegate(protected val context: Context) : SchedulingDelegat
         store.saveNotificationRequest(request)
         setupAlarm(
           nextTriggerDate.time,
-          NotificationsService.createNotificationTrigger(context, request.identifier),
+          NotificationsService.createNotificationTrigger(context, request.identifier, nextTriggerDate),
           (request.trigger as? AlarmClockAwareTrigger)?.alarmClock == true
         )
       }

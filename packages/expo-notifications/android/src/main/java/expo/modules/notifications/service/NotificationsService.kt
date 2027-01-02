@@ -20,6 +20,7 @@ import expo.modules.notifications.service.delegates.ExpoSchedulingDelegate
 import expo.modules.notifications.service.interfaces.HandlingDelegate
 import expo.modules.notifications.service.interfaces.PresentationDelegate
 import expo.modules.notifications.service.interfaces.SchedulingDelegate
+import java.util.Date
 import kotlin.concurrent.thread
 
 /**
@@ -70,6 +71,7 @@ open class NotificationsService : BroadcastReceiver() {
     const val TEXT_INPUT_NOTIFICATION_RESPONSE_KEY = "textInputNotificationResponse"
     const val IDENTIFIERS_KEY = "identifiers"
     const val IDENTIFIER_KEY = "identifier"
+    const val TRIGGER_DATE_KEY = "triggerDate"
     const val NOTIFICATION_BEHAVIOR_KEY = "notificationBehavior"
     const val NOTIFICATIONS_KEY = "notifications"
     const val NOTIFICATION_REQUEST_KEY = "notificationRequest"
@@ -338,9 +340,10 @@ open class NotificationsService : BroadcastReceiver() {
      *
      * @param context Context this is being called from
      * @param identifier Notification identifier
+     * @param triggerDate Date the notification is due, used to tell an early delivery from a due one
      * @return [PendingIntent] triggering [NotificationsService], triggering notification of given ID.
      */
-    fun createNotificationTrigger(context: Context, identifier: String): PendingIntent {
+    fun createNotificationTrigger(context: Context, identifier: String, triggerDate: Date? = null): PendingIntent {
       val intent = Intent(
         NOTIFICATION_EVENT_ACTION,
         getUriBuilder()
@@ -354,6 +357,7 @@ open class NotificationsService : BroadcastReceiver() {
         }
         intent.putExtra(EVENT_TYPE_KEY, TRIGGER_TYPE)
         intent.putExtra(IDENTIFIER_KEY, identifier)
+        triggerDate?.let { intent.putExtra(TRIGGER_DATE_KEY, it.time) }
       }
 
       // We're defaulting to the behaviour prior API 31 (mutable) even though Android recommends immutability
@@ -739,10 +743,15 @@ open class NotificationsService : BroadcastReceiver() {
       intent.extras?.getParcelable(NOTIFICATION_REQUEST_KEY)!!
     )
 
-  open fun onNotificationTriggered(context: Context, intent: Intent) =
-    getSchedulingDelegate(context).triggerNotification(
-      intent.extras?.getString(IDENTIFIER_KEY)!!
-    )
+  open fun onNotificationTriggered(context: Context, intent: Intent) {
+    val identifier = intent.extras?.getString(IDENTIFIER_KEY)!!
+    val schedulingDelegate = getSchedulingDelegate(context)
+    if (System.currentTimeMillis() < intent.getLongExtra(TRIGGER_DATE_KEY, 0)) {
+      schedulingDelegate.getScheduledNotification(identifier)?.let(schedulingDelegate::scheduleNotification)
+    } else {
+      schedulingDelegate.triggerNotification(identifier)
+    }
+  }
 
   open fun onRemoveScheduledNotifications(context: Context, intent: Intent) =
     getSchedulingDelegate(context).removeScheduledNotifications(
