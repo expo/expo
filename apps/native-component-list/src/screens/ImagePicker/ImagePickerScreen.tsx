@@ -151,6 +151,16 @@ const LAUNCH_PICKER_PARAMETERS: FunctionParameter[] = [
         ],
       },
       {
+        name: 'cameraFlashMode',
+        type: 'enum',
+        platforms: ['ios'],
+        values: [
+          { name: 'auto', value: ImagePicker.CameraFlashMode.auto },
+          { name: 'on', value: ImagePicker.CameraFlashMode.on },
+          { name: 'off', value: ImagePicker.CameraFlashMode.off },
+        ],
+      },
+      {
         name: 'presentationStyle',
         type: 'enum',
         platforms: ['ios'],

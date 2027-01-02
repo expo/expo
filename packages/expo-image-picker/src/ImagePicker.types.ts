@@ -235,6 +235,21 @@ export enum CameraType {
   front = 'front',
 }
 
+export enum CameraFlashMode {
+  /**
+   * The camera fires the flash based on the ambient light.
+   */
+  auto = 'auto',
+  /**
+   * The camera always fires the flash.
+   */
+  on = 'on',
+  /**
+   * The camera never fires the flash.
+   */
+  off = 'off',
+}
+
 /**
  * @hidden
  * @deprecated Use `ImagePickerAsset` instead
@@ -535,6 +550,12 @@ export type ImagePickerOptions = {
    * @default CameraType.back
    */
   cameraType?: CameraType;
+  /**
+   * Selects the flash mode the camera opens with. The user can still change it in the camera UI.
+   * @default CameraFlashMode.auto
+   * @platform ios
+   */
+  cameraFlashMode?: CameraFlashMode;
   /**
    * Choose [preferred asset representation mode](https://developer.apple.com/documentation/photokit/phpickerconfigurationassetrepresentationmode)
    * to use when loading assets.

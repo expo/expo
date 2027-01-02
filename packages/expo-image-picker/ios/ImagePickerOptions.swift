@@ -47,6 +47,9 @@ internal struct ImagePickerOptions: Record {
   var cameraType: CameraType = .back
 
   @Field
+  var cameraFlashMode: CameraFlashMode = .auto
+
+  @Field
   var allowsMultipleSelection: Bool = false
 
   @Field
@@ -256,4 +259,21 @@ internal enum VideoExportPreset: Int, Enumerable {
 internal enum CameraType: String, Enumerable {
   case back
   case front
+}
+
+internal enum CameraFlashMode: String, Enumerable {
+  case auto
+  case on
+  case off
+
+  func toFlashMode() -> UIImagePickerController.CameraFlashMode {
+    switch self {
+    case .auto:
+      return .auto
+    case .on:
+      return .on
+    case .off:
+      return .off
+    }
+  }
 }
