@@ -45,6 +45,12 @@ let handleSubscription: EventSubscription | null = null;
 let handleTimeoutSubscription: EventSubscription | null = null;
 
 /**
+ * Handlers that received a notification and did not answer yet, by notification identifier. A timeout
+ * goes to the handler that received the notification, also after the app sets another handler.
+ */
+const pendingHandlers = new Map<string, NotificationHandler>();
+
+/**
  * The handler that applies until the app sets one of its own. The native code that handles a handler
  * that doesn't answer in time asks for the same behavior.
  */
@@ -116,9 +122,14 @@ function subscribe(activeHandler: NotificationHandler): void {
         return;
       }
 
+      pendingHandlers.set(id, activeHandler);
       try {
         const mappedNotification = mapNotification(notification);
         const behavior = await activeHandler.handleNotification(mappedNotification);
+        if (!pendingHandlers.has(id)) {
+          // The timeout listener already reported the timeout.
+          return;
+        }
 
         if (behavior.shouldShowAlert) {
           console.warn(
@@ -128,19 +139,23 @@ function subscribe(activeHandler: NotificationHandler): void {
         await NotificationsHandlerModule.handleNotificationAsync(id, behavior);
         activeHandler.handleSuccess?.(id);
       } catch (error: any) {
-        // TODO(@kitten): This callback expects specific Error types, but we never narrow the type before calling this callback
-        activeHandler.handleError?.(id, error);
+        if (pendingHandlers.has(id)) {
+          // TODO(@kitten): This callback expects specific Error types, but we never narrow the type before calling this callback
+          activeHandler.handleError?.(id, error);
+        }
+      } finally {
+        pendingHandlers.delete(id);
       }
     }
   );
 
   handleTimeoutSubscription = NotificationsHandlerModule.addListener(
     handleNotificationTimeoutEventName,
-    ({ id, notification }) =>
-      activeHandler.handleError?.(
-        id,
-        new NotificationTimeoutError(id, mapNotification(notification))
-      )
+    ({ id, notification }) => {
+      const handler = pendingHandlers.get(id);
+      pendingHandlers.delete(id);
+      handler?.handleError?.(id, new NotificationTimeoutError(id, mapNotification(notification)));
+    }
   );
 }
 

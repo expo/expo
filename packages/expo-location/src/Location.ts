@@ -121,7 +121,13 @@ export async function watchPositionAsync(
   const watchId = LocationSubscriber.registerCallback(callback);
   errorHandler && LocationErrorSubscriber.registerCallbackForId(watchId, errorHandler);
 
-  await ExpoLocation.watchPositionImplAsync(watchId, options);
+  try {
+    await ExpoLocation.watchPositionImplAsync(watchId, options);
+  } catch (error) {
+    LocationSubscriber.unregisterCallback(watchId);
+    errorHandler && LocationErrorSubscriber.forgetCallback(watchId);
+    throw error;
+  }
 
   return {
     remove() {
@@ -186,7 +192,13 @@ export async function watchHeadingAsync(
   const watchId = HeadingSubscriber.registerCallback(callback);
   errorHandler && LocationErrorSubscriber.registerCallbackForId(watchId, errorHandler);
 
-  await ExpoLocation.watchDeviceHeading(watchId, options ?? {});
+  try {
+    await ExpoLocation.watchDeviceHeading(watchId, options ?? {});
+  } catch (error) {
+    HeadingSubscriber.unregisterCallback(watchId);
+    errorHandler && LocationErrorSubscriber.forgetCallback(watchId);
+    throw error;
+  }
 
   return {
     remove() {
@@ -485,7 +497,13 @@ export async function watchMotionActivityAsync(
   const watchId = MotionActivitySubscriber.registerCallback(callback);
   errorHandler && LocationErrorSubscriber.registerCallbackForId(watchId, errorHandler);
 
-  await ExpoLocation.watchMotionActivityImplAsync(watchId);
+  try {
+    await ExpoLocation.watchMotionActivityImplAsync(watchId);
+  } catch (error) {
+    MotionActivitySubscriber.unregisterCallback(watchId);
+    errorHandler && LocationErrorSubscriber.forgetCallback(watchId);
+    throw error;
+  }
 
   return {
     remove() {
