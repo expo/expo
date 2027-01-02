@@ -275,6 +275,14 @@ android {
       }
     }
 
+    test {
+      kotlin {
+        if (shouldIncludeCompose) {
+          srcDirs += 'src/test/compose'
+        }
+      }
+    }
+
     // Package the decompressed prebuilt .so into each variant. The layout `<variant>/<abi>/lib*.so`
     // matches what AGP expects from a jniLibs source set.
     if (usePrebuiltNativeLibs) {
