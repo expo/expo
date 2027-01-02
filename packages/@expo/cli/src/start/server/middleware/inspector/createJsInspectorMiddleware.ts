@@ -4,7 +4,11 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { isIPv6 } from 'node:net';
 import { URL } from 'url';
 
-import { isMatchingOrigin, shouldThrottleRemoteDevCall } from '../../../../utils/net';
+import {
+  isMatchingOrigin,
+  shouldThrottleRemoteDevCall,
+  unwrapIpv4MappedAddress,
+} from '../../../../utils/net';
 import { openJsInspector, queryInspectorAppAsync } from './JsInspector';
 
 interface JsInspectorMiddlewareOptions {
@@ -32,10 +36,7 @@ export function createJsInspectorMiddleware({
       return;
     }
 
-    const { localAddress, localPort } = req.socket;
-    const hostname = isIPv6(localAddress!) ? `[${localAddress}]` : localAddress!;
-    const protocol = 'encrypted' in req.socket && req.socket.encrypted ? 'https:' : 'http:';
-    const metroOrigin = new URL(`${protocol}//${hostname}:${localPort}`).origin;
+    const metroOrigin = getMetroOrigin(req);
 
     let app;
     try {
@@ -88,4 +89,17 @@ export function createJsInspectorMiddleware({
       res.writeHead(405);
     }
   };
+}
+
+function getMetroOrigin(req: IncomingMessage): string {
+  const { localAddress, localPort } = req.socket;
+  const protocol = 'encrypted' in req.socket && req.socket.encrypted ? 'https:' : 'http:';
+
+  const address = unwrapIpv4MappedAddress(localAddress!);
+
+  // @react-native/dev-middleware allows `localhost` and `127.0.0.1` debugger origins
+  // but rejects `[::1]` with 401. Use `localhost` for IPv6 loopback so both dual-stack
+  // and IPv6-only listeners are reachable and accepted.
+  const hostname = address === '::1' ? 'localhost' : isIPv6(address) ? `[${address}]` : address;
+  return new URL(`${protocol}//${hostname}:${localPort}`).origin;
 }
