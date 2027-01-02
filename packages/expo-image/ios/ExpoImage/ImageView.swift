@@ -268,7 +268,10 @@ public final class ImageView: ExpoView {
       with: source.uri,
       options: loadingOptions,
       context: context,
-      progress: imageLoadProgress(_:_:_:),
+      // SDWebImage keeps this block until the download ends, so it must not retain the view.
+      progress: { @Sendable [onProgress] receivedSize, expectedSize, imageUrl in
+        Self.imageLoadProgress(receivedSize, expectedSize, imageUrl, onProgress: onProgress)
+      },
       completed: { [weak self] image, data, error, cacheType, finished, imageUrl in
         self?.imageLoadCompleted(image, data, error, cacheType, finished, imageUrl, load: load)
       }
@@ -289,7 +292,13 @@ public final class ImageView: ExpoView {
     )
   }
 
-  private func imageLoadProgress(_ receivedSize: Int, _ expectedSize: Int, _ imageUrl: URL?) {
+  /// Called on a background queue.
+  private nonisolated static func imageLoadProgress(
+    _ receivedSize: Int,
+    _ expectedSize: Int,
+    _ imageUrl: URL?,
+    onProgress: EventDispatcher
+  ) {
     // Don't send the event when the expected size is unknown (it's usually -1 or 0 when called for the first time).
     if expectedSize <= 0 {
       return
