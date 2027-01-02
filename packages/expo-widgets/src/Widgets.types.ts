@@ -128,6 +128,7 @@ export type LiveActivityEnvironment = {
   isLuminanceReduced?: boolean;
   /**
    * Whether the activity is currently displayed in fullscreen.
+   * On iOS 17 and earlier, this value is always `false`.
    * @platform iOS 16.1+
    */
   isActivityFullscreen?: boolean;
