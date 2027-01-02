@@ -48,7 +48,7 @@ console.log(buffer.length); // 512
 
 > **Note:** On Android and iOS, `expo/fetch` is also installed as the global `fetch`. This means any calls to `fetch(...)` without importing from `expo/fetch` use the same WinterCG-compliant implementation. To keep React Native's built-in `fetch` as the global, set `EXPO_PUBLIC_USE_RN_FETCH=1` in your [environment variables](/guides/environment-variables/). Named imports from `expo/fetch` continue to work regardless of this flag.
 
-#### Cookie handling on Android
+#### Cookie handling
 
 On Android and iOS, `expo/fetch` defaults to `credentials: 'include'` and treats `'same-origin'` as `'include'`. Android stores these cookies in WebView's `CookieManager`, so the first request with cookies enabled also loads WebView. This delays that request.
 
