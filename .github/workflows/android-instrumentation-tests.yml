@@ -114,14 +114,72 @@ jobs:
             if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
             timeout-minutes: 45
             run: pnpm expotools android-native-unit-tests --type instrumented --build-only ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
-          - name: 📥 Pre-install emulator system image
+          # Boot the emulator while the APKs build, so the test step does not wait for it.
+          - name: 📱 Boot emulator in the background
             if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+            continue-on-error: true
+            timeout-minutes: 15
             run: |
-              SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+              echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+              sudo udevadm control --reload-rules
+              sudo udevadm trigger --name-match=kvm
+
+              SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+              SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+              IMAGE="system-images;android-${{ matrix.api-level }};google_apis;x86_64"
               { yes || true; } | "$SDKMANAGER" --licenses > /dev/null
-              "$SDKMANAGER" --install "emulator" "platforms;android-${{ matrix.api-level }}" "system-images;android-${{ matrix.api-level }};google_apis;x86_64" --channel=0 > /dev/null
+              "$SDKMANAGER" --install "emulator" "platform-tools" "platforms;android-${{ matrix.api-level }}" "$IMAGE" --channel=0 > /dev/null
+
+              # Same AVD settings as .github/actions/use-android-emulator, under a different name so
+              # that action can create its own AVD if the fallback step below runs.
+              AVD="avd-${{ matrix.api-level }}-preboot"
+              echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --force -n "$AVD" --package "$IMAGE" --device pixel_7_pro
+              printf 'hw.cpu.ncore=4\ndisk.dataPartition.size=6G\n' >> "$HOME/.android/avd/$AVD.avd/config.ini"
+
+              # The process outlives this step; the runner stops it when the job ends.
+              nohup "$SDK/emulator/emulator" -port 5554 -avd "$AVD" -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+              EMULATOR_PID=$!
+
+              ADB="$SDK/platform-tools/adb"
+              until [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do
+                if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+                  echo "::warning::The pre-booted emulator exited before it finished booting. The tests run on a fresh emulator instead."
+                  tail -n 50 "$RUNNER_TEMP/emulator.log"
+                  exit 1
+                fi
+                sleep 2
+              done
+              "$ADB" -s emulator-5554 shell input keyevent 82
+              "$ADB" -s emulator-5554 shell settings put global window_animation_scale 0.0
+              "$ADB" -s emulator-5554 shell settings put global transition_animation_scale 0.0
+              "$ADB" -s emulator-5554 shell settings put global animator_duration_scale 0.0
+              echo "Emulator booted."
+              # Steps after a parallel group can't read the outcome or GITHUB_ENV of a step inside it,
+              # so leave a marker file for the test step.
+              touch "$RUNNER_TEMP/emulator-prebooted"
       - name: 📱 Run instrumented unit tests
+        id: preboot-tests
         if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          if [ ! -f "$RUNNER_TEMP/emulator-prebooted" ] || ! "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" -s emulator-5554 get-state > /dev/null 2>&1; then
+            echo "::warning::No pre-booted emulator. The tests run on a fresh emulator instead."
+            exit 1
+          fi
+          pnpm expotools android-native-unit-tests --type instrumented ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
+      # If the pre-booted emulator did not boot or the tests failed on it, run them on a fresh
+      # emulator with the retries of use-android-emulator, as before.
+      - name: 🧹 Stop the pre-booted emulator
+        if: (github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true') && steps.preboot-tests.outcome != 'success'
+        run: |
+          ADB="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb"
+          tail -n 50 "$RUNNER_TEMP/emulator.log" || true
+          "$ADB" -s emulator-5554 emu kill || true
+          for _ in $(seq 1 30); do "$ADB" devices | grep -q emulator-5554 || break; sleep 1; done
+          pkill -f 'qemu-system|emulator/emulator' || true
+      - name: 📱 Run instrumented unit tests on a fresh emulator
+        if: (github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true') && steps.preboot-tests.outcome != 'success'
         timeout-minutes: 60
         uses: ./.github/actions/use-android-emulator
         with:
