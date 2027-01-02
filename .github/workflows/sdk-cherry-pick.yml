@@ -436,6 +436,7 @@ jobs:
           EXISTING_PR: ${{ steps.existing.outputs.url }}
           DRAFT_BRANCH: ${{ steps.existing.outputs.branch }}
           FILES: ${{ steps.draft.outputs.files }}
+          OMITTED_FILES: ${{ steps.draft.outputs.omitted }}
           REBUILD: ${{ steps.rebuild.outcome }}
         run: bash .github/scripts/sdk-backport/publish.sh
       - name: Report an incomplete backport
