@@ -66,4 +66,12 @@ class NetworkRequestFilterTest {
     val filter = NetworkRequestFilter(hosts = listOf("my_service.internal"))
     assertTrue(filter.matches("https://my_service.internal/x", "GET"))
   }
+
+  @Test
+  fun `the observer check ignores the fields that need a completed request`() {
+    // The observer decides when a request starts, before its status and duration exist.
+    val filter = NetworkRequestFilter(hosts = listOf("expo.dev"), failed = true, slowerThanMs = 2000.0)
+    assertTrue(filter.matches("https://expo.dev/x", "GET"))
+    assertFalse(filter.matches("https://other.dev/x", "GET"))
+  }
 }

@@ -27,7 +27,7 @@ export type UseNetworkRequestObserverOptions = {
    * into JS. Omit to observe every request. Updating it re-applies the filter on the existing
    * observer without dropping subscriptions.
    */
-  filter?: NetworkRequestFilter | null;
+  filter?: Pick<NetworkRequestFilter, 'hosts' | 'methods'> | null;
 
   /**
    * Called when a request begins. Fired before any response or timing data exists; correlate
