@@ -1,5 +1,7 @@
 package expo.modules.observe.shared.utils
 
+import android.util.Log
+import expo.modules.observe.shared.TAG
 import expo.modules.observe.shared.frames.FrameMetricsRecord
 import expo.modules.observe.shared.networkrequests.NetworkRequestSummary
 
@@ -8,11 +10,11 @@ import expo.modules.observe.shared.networkrequests.NetworkRequestSummary
  * typed inputs (`DeviceState`, `NetworkState`, `FrameMetricsRecord`) and
  * produces the flat `Map<String, Any>` map the metric envelope expects.
  *
- * Framework-emitted keys override user-supplied keys on collision so the OS
- * readings always win — a user passing `expo.device.lowPowerMode` as a
- * string doesn't get to overwrite the actual OS bool.
+ * `expo.*` is reserved for the SDK.
  */
 internal object MetricParamsBuilder {
+  private const val RESERVED_PREFIX = "expo."
+
   fun build(
     userParams: Map<String, Any>? = null,
     frameMetrics: FrameMetricsRecord? = null,
@@ -20,8 +22,7 @@ internal object MetricParamsBuilder {
     networkState: NetworkState? = null,
     networkRequests: NetworkRequestSummary? = null
   ): Map<String, Any> {
-    val params = mutableMapOf<String, Any>()
-    userParams?.let { params.putAll(it) }
+    val params = sanitizeUserParams(userParams).toMutableMap()
     if (frameMetrics != null && frameMetrics.expectedFrames > 0) {
       params["expo.frameRate.slowFrames"] = frameMetrics.slowFrames
       params["expo.frameRate.frozenFrames"] = frameMetrics.frozenFrames
@@ -63,6 +64,22 @@ internal object MetricParamsBuilder {
       }
     }
     return params
+  }
+
+  private fun sanitizeUserParams(userParams: Map<String, Any>?): Map<String, Any> {
+    if (userParams == null) {
+      return emptyMap()
+    }
+    val reservedKeys = userParams.keys.filter { it.startsWith(RESERVED_PREFIX) }
+    if (reservedKeys.isEmpty()) {
+      return userParams
+    }
+    val formattedKeys = reservedKeys.sorted().joinToString(", ") { "`$it`" }
+    Log.w(
+      TAG,
+      "[Expo Observe] Dropped metric params that use the reserved `expo.` namespace: $formattedKeys. Rename these params to keep them."
+    )
+    return userParams - reservedKeys.toSet()
   }
 
   private fun thermalStateString(state: ThermalState): String {

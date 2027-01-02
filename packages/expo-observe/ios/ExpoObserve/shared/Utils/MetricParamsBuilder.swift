@@ -6,10 +6,10 @@ import Foundation
 /// typed inputs (`DeviceState`, `NetworkPath`, `FrameRateMetrics`) and produces
 /// the flat `[String: Any]` map the metric envelope expects.
 ///
-/// Framework-emitted keys override user-supplied keys on collision so the OS
-/// readings always win — a user passing `expo.device.lowPowerMode: "yes"`
-/// doesn't get to overwrite the actual OS bool.
+/// `expo.*` is reserved for the SDK.
 enum MetricParamsBuilder {
+  private static let reservedPrefix = "expo."
+
   /// Builds the params map for a metric. All inputs are optional; any input
   /// that is `nil` simply contributes no keys.
   static func build(
@@ -19,7 +19,7 @@ enum MetricParamsBuilder {
     networkPath: NetworkPath? = nil,
     networkRequests: NetworkRequestSummary? = nil
   ) -> [String: Any] {
-    var params: [String: Any] = userParams
+    var params = sanitizeUserParams(userParams)
     if let frameMetrics, frameMetrics.expectedFrames > 0 {
       params["expo.frameRate.slowFrames"] = frameMetrics.slowFrames
       params["expo.frameRate.frozenFrames"] = frameMetrics.frozenFrames
@@ -80,6 +80,18 @@ enum MetricParamsBuilder {
       }
     }
     return params
+  }
+
+  private static func sanitizeUserParams(_ userParams: [String: Any]) -> [String: Any] {
+    let reservedKeys = userParams.keys.filter { $0.hasPrefix(reservedPrefix) }
+    if reservedKeys.isEmpty {
+      return userParams
+    }
+    let formattedKeys = reservedKeys.sorted().map { "`\($0)`" }.joined(separator: ", ")
+    logger.warn(
+      "[Expo Observe] Dropped metric params that use the reserved `expo.` namespace: \(formattedKeys). Rename these params to keep them."
+    )
+    return userParams.filter { !$0.key.hasPrefix(reservedPrefix) }
   }
 
   private static func networkTypeString(_ path: NetworkPath) -> String {
