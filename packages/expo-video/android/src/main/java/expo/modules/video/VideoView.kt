@@ -124,13 +124,16 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
 
   var videoPlayer: VideoPlayer? = null
     set(newPlayer) {
-      field?.let {
-        VideoManager.onVideoPlayerDetachedFromView(it, this)
+      field?.let { oldPlayer ->
+        VideoManager.onVideoPlayerDetachedFromView(oldPlayer, this)
+        oldPlayer.removeListener(this)
+        // React may have already attached the player to its next view in the same commit.
+        if (oldPlayer != newPlayer && oldPlayer.currentVideoView === this) {
+          oldPlayer.changeVideoView(null)
+        }
       }
-      val oldPlayer = videoPlayer
       val hasEmittedFirstFrame = newPlayer?.firstFrameEventGenerator?.hasSentFirstFrameForCurrentMediaItem
         ?: false
-      oldPlayer?.removeListener(this)
       newPlayer?.addListener(this)
       field = newPlayer
       shouldHideSurfaceView = !hasEmittedFirstFrame
@@ -138,9 +141,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
       attachPlayer()
       newPlayer?.let {
         VideoManager.onVideoPlayerAttachedToView(it, this)
-      }
-      if (oldPlayer != newPlayer) {
-        oldPlayer?.hasBeenDisconnectedFromVideoView()
       }
     }
 
