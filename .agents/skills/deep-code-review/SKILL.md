@@ -78,7 +78,7 @@ For each finding, classify severity:
 
 ## Phase 3: Output
 
-Resolve the output directory by running `bun run .claude/skills/deep-code-review/review-dir.ts` — it prints the path and creates it if needed. Write findings to `<output_dir>/code-review-{pr_number}.json` (one file per PR). The `summary` field **must** start with `_🤖 This is an automated review. Addressing it doesn't guarantee a merge._` — this is required so readers know the review is AI-generated.
+Resolve the output directory by running `bun run .agents/skills/deep-code-review/review-dir.ts` — it prints the path and creates it if needed. Write findings to `<output_dir>/code-review-{pr_number}.json` (one file per PR). The `summary` field **must** start with `_🤖 This is an automated review. Addressing it doesn't guarantee a merge._` — this is required so readers know the review is AI-generated.
 
 ```json
 {
@@ -114,15 +114,15 @@ After writing the JSON file(s):
 
 1. Show the user a summary: verdict, comment count by severity, and key findings. For stacked PRs, show a brief stack-level overview first, then per-PR summaries.
 2. User can inspect/edit the JSON at the temp path(s)
-3. Optionally, verify line placement (ask user if they want it): `bun run .claude/skills/deep-code-review/post-review.ts local-preview <output_dir>/code-review-{pr_number}.json`
+3. Optionally, verify line placement (ask user if they want it): `bun run .agents/skills/deep-code-review/post-review.ts local-preview <output_dir>/code-review-{pr_number}.json`
 4. **STOP and ask the user** if they want to post the PENDING review to GitHub.
-5. Only if the user approves, stage the review as PENDING: `bun run .claude/skills/deep-code-review/post-review.ts post-pending <output_dir>/code-review-{pr_number}.json`
+5. Only if the user approves, stage the review as PENDING: `bun run .agents/skills/deep-code-review/post-review.ts post-pending <output_dir>/code-review-{pr_number}.json`
 6. **STOP and tell the user** the review is staged as PENDING. They can edit inline comments on GitHub. Do NOT run `submit` unless the user explicitly asks.
-7. Only if the user says to submit: `bun run .claude/skills/deep-code-review/post-review.ts submit <output_dir>/code-review-{pr_number}.json <review_id> [APPROVE|REQUEST_CHANGES|COMMENT]`
+7. Only if the user says to submit: `bun run .agents/skills/deep-code-review/post-review.ts submit <output_dir>/code-review-{pr_number}.json <review_id> [APPROVE|REQUEST_CHANGES|COMMENT]`
 
 For stacked PRs, run local-preview/post-pending for each PR in stack order. Each PR's summary should note its position in the stack (e.g., "PR 2/4 in stack") and reference other PRs in the stack where relevant.
 
-**REJECT verdict:** Use for AI-generated slop, spam, or PRs that are fundamentally unfit (wrong repo, completely unrelated changes, etc.). REJECT PRs skip the review entirely — no inline comments are posted. After showing the verdict table, offer to close the PR: `bun run .claude/skills/deep-code-review/post-review.ts close <output_dir>/code-review-{pr_number}.json`. This comments the summary on the PR and closes it. Always confirm with the user before closing.
+**REJECT verdict:** Use for AI-generated slop, spam, or PRs that are fundamentally unfit (wrong repo, completely unrelated changes, etc.). REJECT PRs skip the review entirely — no inline comments are posted. After showing the verdict table, offer to close the PR: `bun run .agents/skills/deep-code-review/post-review.ts close <output_dir>/code-review-{pr_number}.json`. This comments the summary on the PR and closes it. Always confirm with the user before closing.
 
 ## Iteration Support
 
