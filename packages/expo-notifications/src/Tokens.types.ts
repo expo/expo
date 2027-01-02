@@ -81,8 +81,8 @@ export interface ExpoPushTokenOptions {
   /**
    * On iOS, there are two push notification services: "sandbox" and "production".
    * This defines whether the push token is supposed to be used with the sandbox platform notification service.
-   * Defaults to [`Application.getIosPushNotificationServiceEnvironmentAsync()`](./application/#applicationgetiospushnotificationserviceenvironmentasync)
-   * exposed by `expo-application` or `false`. Most probably you won't need to customize that.
+   * Defaults to `true` on the simulator, or when [`Application.getIosPushNotificationServiceEnvironmentAsync()`](./application/#applicationgetiospushnotificationserviceenvironmentasync)
+   * returns `'development'`, and to `false` otherwise. Most probably you won't need to customize that.
    * You may want to customize that if you don't want to install `expo-application` and still use the sandbox APNs.
    * @platform ios
    */

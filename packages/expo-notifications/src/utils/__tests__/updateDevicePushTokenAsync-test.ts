@@ -1,3 +1,4 @@
+import { Platform } from 'expo';
 import * as Application from 'expo-application';
 
 import ServerRegistrationModule from '../../ServerRegistrationModule';
@@ -205,3 +206,39 @@ describe('hasDeviceTokenChangedAsync', () => {
     expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
   });
 });
+
+if (Platform.OS === 'ios') {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('registers a simulator token again for the sandbox after a registration for production', async () => {
+    jest
+      .spyOn(Application, 'getIosPushNotificationServiceEnvironmentAsync')
+      .mockResolvedValue(null);
+    jest
+      .spyOn(Application, 'getIosApplicationReleaseTypeAsync')
+      .mockResolvedValue(Application.ApplicationReleaseType.SIMULATOR);
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue({ status: 200, ok: true } as Response);
+    jest.mocked(ServerRegistrationModule.getRegistrationInfoAsync!).mockResolvedValue(
+      JSON.stringify({
+        lastRegisteredDeviceToken: {
+          deviceToken: TOKEN.data,
+          appId: Application.applicationId,
+          development: false,
+          type: 'apns',
+          registeredAt: Date.now(),
+        },
+      })
+    );
+
+    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(JSON.parse(fetchSpy.mock.lastCall![1]!.body as string)).toMatchObject({
+      deviceToken: TOKEN.data,
+      development: true,
+    });
+  });
+}
