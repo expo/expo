@@ -57,7 +57,7 @@ export type TabTriggerOptions = {
 };
 
 export type TabTriggerSlotProps = PressablePropsWithoutFunctionChildren &
-  React.RefAttributes<View> & {
+  React.RefAttributes<React.ComponentRef<typeof View>> & {
     isFocused?: boolean;
     href?: string;
   };
