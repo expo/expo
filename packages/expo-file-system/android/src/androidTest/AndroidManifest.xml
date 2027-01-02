@@ -3,8 +3,10 @@
 
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
-    <application>
+    <!-- Cleartext traffic is for the local MockWebServer in the download tests. -->
+    <application android:usesCleartextTraffic="true">
         <provider
             android:name="expo.modules.filesystem.TestStorageProvider"
             android:authorities="expo.modules.filesystem.test.documents"
