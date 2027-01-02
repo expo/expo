@@ -85,6 +85,21 @@ describe('DateTimePicker (Android)', () => {
     }
   );
 
+  it.each([
+    ['inline', 'DateTimePickerView'],
+    ['dialog', 'DatePickerDialogView'],
+  ] as const)('passes locale to the %s date picker', async (presentation, viewName) => {
+    await render(<DateTimePicker value={value} presentation={presentation} locale="fr_FR" />);
+
+    expect(getNativeProps(viewName)).toEqual(expect.objectContaining({ locale: 'fr_FR' }));
+  });
+
+  it('does not pass locale to the time dialog', async () => {
+    await render(<DateTimePicker value={value} mode="time" locale="fr_FR" />);
+
+    expect(getNativeProps('TimePickerDialogView')).not.toHaveProperty('locale');
+  });
+
   it.each(['inline', 'dialog'] as const)(
     'applies themeVariant as the %s picker color scheme',
     async (presentation) => {

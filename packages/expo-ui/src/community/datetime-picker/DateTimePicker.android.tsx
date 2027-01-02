@@ -48,6 +48,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
     testID,
     style,
     accentColor,
+    locale,
     themeVariant,
     presentation = 'dialog',
     positiveButton,
@@ -122,6 +123,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
           {...dialogProps}
           variant={displayToAndroidVariant(display)}
           selectableDates={selectableDates}
+          locale={locale}
         />
       </Host>
     );
@@ -135,6 +137,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
         variant={displayToAndroidVariant(display)}
         selectableDates={selectableDates}
         is24Hour={is24Hour}
+        locale={locale}
         color={accentColor}
         // Match iOS, where the inline picker has no background of its own.
         elementColors={{ containerColor: 'transparent' }}

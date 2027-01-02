@@ -183,6 +183,36 @@ export default function CalendarOnlyExample() {
 
 </ComponentExample>
 
+### Custom locale
+
+By default, the picker uses the app's language: the device's language, or the one the user picks for your app in the system settings. Set `locale` to a BCP 47 language tag to override it, for example when your app has its own language setting. It sets the month and weekday names, the first day of the week, the digits, and the headline date. It also sets the Material 3 texts, such as "Select date", and the layout direction. For example, `'ar'` lays the picker out from right to left. The same prop is available on `DatePickerDialog`, `DateRangePicker`, and `DateRangePickerDialog`. In the dialogs, it also translates the default "OK" and "Cancel" buttons. It has no effect on time pickers.
+
+```tsx
+import { useState } from 'react';
+import { Host, DateTimePicker } from '@expo/ui/jetpack-compose';
+
+export default function LocaleExample() {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
+  return (
+    <Host
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}>
+      <DateTimePicker
+        onDateSelected={date => {
+          if (date !== null) {
+            setSelectedDate(date);
+          }
+        }}
+        displayedComponents="date"
+        initialDate={selectedDate.toISOString()}
+        locale="fr-FR"
+      />
+    </Host>
+  );
+}
+```
+
 ### Date range picker
 
 <ComponentExample
