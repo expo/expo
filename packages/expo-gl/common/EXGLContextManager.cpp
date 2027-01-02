@@ -40,11 +40,17 @@ std::unique_lock<std::shared_mutex> getUniqueLockSafely(std::shared_mutex &mutex
 ContextWithLock ContextGet(EXGLContextId id) {
   std::shared_lock lock(manager.contextLookupMutex);
   auto iter = manager.contextMap.find(id);
-  // if ctx is null then destroy is in progress
-  if (iter == manager.contextMap.end() || iter->second.ctx == nullptr) {
+  if (iter == manager.contextMap.end()) {
     return {nullptr, std::shared_lock<std::shared_mutex>()};
   }
-  return {iter->second.ctx, std::shared_lock(iter->second.mutex)};
+  // ContextDestroy deletes the context and clears the pointer under the unique lock,
+  // so read the pointer only after this lock is held.
+  std::shared_lock ctxLock(iter->second.mutex);
+  // if ctx is null then the context was destroyed
+  if (iter->second.ctx == nullptr) {
+    return {nullptr, std::shared_lock<std::shared_mutex>()};
+  }
+  return {iter->second.ctx, std::move(ctxLock)};
 }
 
 EXGLContextId ContextCreate() {

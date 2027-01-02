@@ -126,6 +126,12 @@ export class GLView extends React.Component<GLViewProps> {
   };
 
   _onSurfaceCreate = ({ nativeEvent: { exglCtxId } }: SurfaceCreateEvent): void => {
+    // The surface can be destroyed before the JS thread prepares its context. The native side
+    // still sends this event, but the context was never installed, so there is nothing to pass on.
+    if (global.__EXGLContexts && !global.__EXGLContexts[String(exglCtxId)]) {
+      return;
+    }
+
     const gl = getGl(exglCtxId);
 
     this.exglCtxId = exglCtxId;
