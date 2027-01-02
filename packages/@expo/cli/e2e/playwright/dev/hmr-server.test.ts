@@ -162,6 +162,7 @@ test.describe('server-loader HMR in streaming SSR', () => {
     await Promise.all([waitForLoaderInvalidate(messages.socket!), waitForFashRefresh()]);
     expect(await (await refreshed).json()).toEqual({ data: 'root-index-hidden' });
     await page.getByTestId('toggle-route-activity').click();
+    await expect(page.getByTestId('loader-result')).toBeVisible();
     await expect(page.getByTestId('loader-result')).toContainText('root-index-hidden');
     await expect(page.getByTestId('index-count')).toHaveText('1');
     expect(loaderRequests).toHaveLength(1);
