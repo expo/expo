@@ -25,7 +25,7 @@ public final class EmbeddedAppLoader: AppLoader {
   public static let EXUpdatesBareEmbeddedBundleFilename = "main"
   public static let EXUpdatesBareEmbeddedBundleFileType = "jsbundle"
 
-  private static var embeddedManifestInternal: EmbeddedUpdate?
+  internal static var embeddedManifestInternal: EmbeddedUpdate?
 
   /// Whether to read and hash embedded assets into the database on first launch. Defaults to the
   /// build-time `EX_UPDATES_COPY_EMBEDDED_ASSETS` flag (off). Overridable for testing.
