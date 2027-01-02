@@ -368,9 +368,8 @@ export function useNavigationBuilder<
     );
   }
 
-  const treeState = rootState
-    ? (findStateByKey(rootState, currentState.key) ?? currentState)
-    : currentState;
+  const storedState = rootState ? findStateByKey(rootState, currentState.key) : currentState;
+  const treeState = storedState ?? currentState;
   const isForeignType = treeState.type !== undefined && treeState.type !== router.type;
   // The reset keeps the complete fields required by every navigator state.
   const committedState = (
@@ -540,6 +539,11 @@ export function useNavigationBuilder<
   useClientLayoutEffect(() => {
     // Wait for the type reset to commit so route-name changes use the mounting router's registry entry.
     if (isForeignType) {
+      return;
+    }
+    // A parent can render this navigator before the stored state has it, for example when a guard
+    // opens. The reducer drops an action for an unknown navigator, so wait until it is stored.
+    if (!storedState) {
       return;
     }
     const committed = committedState;
