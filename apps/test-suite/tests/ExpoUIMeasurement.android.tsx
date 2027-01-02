@@ -12,7 +12,7 @@ import {
   width,
 } from '@expo/ui/jetpack-compose/modifiers';
 import React from 'react';
-import { ScrollView, View } from 'react-native';
+import { PixelRatio, ScrollView, View } from 'react-native';
 
 // React Native types `View` as a function component, so the instance type is its ref type.
 type ViewRef = React.ComponentRef<typeof View>;
@@ -85,6 +85,11 @@ type Measurement = {
   pageX: number;
   pageY: number;
 };
+
+// Compose and React Native round each padding and child size to physical pixels before placement.
+function sumRoundedOffsets(...offsets: number[]) {
+  return offsets.reduce((sum, offset) => sum + PixelRatio.roundToNearestPixel(offset), 0);
+}
 
 function measureAsync(ref: React.RefObject<ViewRef | null>, label = 'view'): Promise<Measurement> {
   return new Promise((resolve, reject) => {
@@ -404,8 +409,8 @@ export async function test(
         nested: nestedRef,
       });
 
-      expect(nested.pageX - host.pageX).toBeCloseTo(PADDING * 2, 0);
-      expect(nested.pageY - host.pageY).toBeCloseTo(PADDING * 2 + SHORT, 0);
+      expect(nested.pageX - host.pageX).toBeCloseTo(sumRoundedOffsets(PADDING, PADDING), 0);
+      expect(nested.pageY - host.pageY).toBeCloseTo(sumRoundedOffsets(PADDING, SHORT, PADDING), 0);
     });
 
     // The inner column holds a hosted view and the `RNHostView` around the nested `Host`. Both report
@@ -448,9 +453,12 @@ export async function test(
       });
 
       expect(sibling.pageX - host.pageX).toBeCloseTo(PADDING, 0);
-      expect(sibling.pageY - host.pageY).toBeCloseTo(PADDING + SHORT, 0);
-      expect(nested.pageX - host.pageX).toBeCloseTo(PADDING * 2, 0);
-      expect(nested.pageY - host.pageY).toBeCloseTo(PADDING * 2 + SHORT + BOX, 0);
+      expect(sibling.pageY - host.pageY).toBeCloseTo(sumRoundedOffsets(PADDING, SHORT), 0);
+      expect(nested.pageX - host.pageX).toBeCloseTo(sumRoundedOffsets(PADDING, PADDING), 0);
+      expect(nested.pageY - host.pageY).toBeCloseTo(
+        sumRoundedOffsets(PADDING, SHORT, BOX, PADDING),
+        0
+      );
     });
 
     it('measures a hosted view when the Host is inside a React Native ScrollView', async () => {
