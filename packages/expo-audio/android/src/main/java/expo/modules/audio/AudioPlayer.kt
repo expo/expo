@@ -42,9 +42,10 @@ class AudioPlayer @JS constructor(
   LockScreenPlayable {
   private val module: AudioModule = context.module<AudioModule>() ?: throw AudioModuleNotFoundException()
   private val mediaSource = module.createMediaItem(source)
-  override val ref: ExoPlayer = module.runOnMain {
-    buildPlayer(androidContext, (preferredForwardBufferDuration * 1000).toLong())
-  }
+
+  // Do not block the JS thread on the main thread here. The main thread can wait for the JS thread
+  // (synchronous Fabric events), and then both threads wait forever.
+  override val ref: ExoPlayer = buildPlayer(androidContext, (preferredForwardBufferDuration * 1000).toLong())
 
   @Event(name = "playbackStatusUpdate")
   private val onPlaybackStatusUpdate = event<Map<String, Any?>>(onStartObserving = { sendStatusUpdateOnMain() })
@@ -59,7 +60,7 @@ class AudioPlayer @JS constructor(
   override var isActiveForLockScreen = false
   override var metadata: Metadata? = null
   override var lockScreenOptions: AudioLockScreenOptions? = null
-  override var mediaSession: MediaSession = module.runOnMain { buildBasicMediaSession(androidContext, ref) { requestPlay() } }
+  override var mediaSession: MediaSession = buildBasicMediaSession(androidContext, ref) { requestPlay() }
   override val serviceConnection = AudioPlaybackServiceConnection(WeakReference(this), legacyAppContext)
 
   override val isLive: Boolean
@@ -79,13 +80,8 @@ class AudioPlayer @JS constructor(
   private var visualizer: Visualizer? = null
 
   init {
-    module.runOnMain {
-      installPlayerListeners()
-      mediaSource?.let {
-        setMediaSource(it)
-      }
-      module.registerPlayer(this, keepAudioSessionActive)
-    }
+    installPlayerListeners()
+    module.registerPlayer(this, keepAudioSessionActive, mediaSource)
   }
 
   @JS("id")
