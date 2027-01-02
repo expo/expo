@@ -703,6 +703,9 @@ importers:
       expo-media-library:
         specifier: workspace:*
         version: link:../../packages/expo-media-library
+      expo-media-session:
+        specifier: workspace:*
+        version: link:../../packages/expo-media-session
       expo-mesh-gradient:
         specifier: workspace:*
         version: link:../../packages/expo-mesh-gradient
