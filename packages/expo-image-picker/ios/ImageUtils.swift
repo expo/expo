@@ -114,12 +114,11 @@ internal struct ImageUtils {
   static func readDataAndFileExtension(
     image: UIImage,
     rawData: Data,
-    itemProvider: NSItemProvider,
+    typeIdentifier: String,
     options: ImagePickerOptions
   ) throws -> (imageData: Data?, fileExtension: String) {
-    let preferredFormat = itemProvider.registeredTypeIdentifiers.first
-
-    switch preferredFormat {
+    // The type of `rawData`, rather than the provider's first registered type, which may differ
+    switch typeIdentifier {
     case UTType.bmp.identifier:
       if options.allowsEditing {
         // switch to png if editing
@@ -151,12 +150,75 @@ internal struct ImageUtils {
     case UTType.avif.identifier:
       return (rawData, ".avif")
     default:
+      // Only JPEG data can be returned as is in a `.jpg` file. Any other type is converted to JPEG,
+      // e.g. an Apple ProRAW photo (a DNG, `com.adobe.raw-image`), which the photo picker never
+      // transcodes, not even in the `.compatible` mode.
+      guard UTType(typeIdentifier)?.conforms(to: .jpeg) == true else {
+        let quality = options.conversionQuality ?? options.quality
+        // Fails rather than returning the URI of a file it could not write
+        guard
+          let data = transcodeToJpeg(data: rawData, compressionQuality: quality)
+            ?? image.jpegData(compressionQuality: quality)
+        else {
+          throw FailedToConvertImageException(typeIdentifier)
+        }
+        return (data, ".jpg")
+      }
       if options.quality >= 1.0 {
         return (rawData, ".jpg")
       }
       let data = image.jpegData(compressionQuality: options.quality)
       return (data, ".jpg")
     }
+  }
+
+  /**
+   Converts image data of any type ImageIO reads (e.g. RAW) to a JPEG of the same size, keeping its
+   metadata and color profile. The orientation is applied to the pixels.
+   The image is drawn as a thumbnail as large as the image: for an Apple ProRAW photo, ImageIO then
+   renders it the way Photos shows it, with a fifth of the memory a full RAW decode takes
+   (265 MB instead of 1.2 GB for a 20 MP photo).
+   */
+  static func transcodeToJpeg(data: Data, compressionQuality: Double) -> Data? {
+    guard
+      let source = CGImageSourceCreateWithData(data as CFData, nil),
+      var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+      let width = properties[kCGImagePropertyPixelWidth] as? Int,
+      let height = properties[kCGImagePropertyPixelHeight] as? Int,
+      let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: max(width, height)
+      ] as CFDictionary)
+    else {
+      return nil
+    }
+
+    // The thumbnail is already upright
+    properties[kCGImagePropertyOrientation] = CGImagePropertyOrientation.up.rawValue
+    if var tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+      tiff[kCGImagePropertyTIFFOrientation] = CGImagePropertyOrientation.up.rawValue
+      properties[kCGImagePropertyTIFFDictionary] = tiff
+    }
+    if var exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+      exif[kCGImagePropertyExifPixelXDimension] = cgImage.width
+      exif[kCGImagePropertyExifPixelYDimension] = cgImage.height
+      properties[kCGImagePropertyExifDictionary] = exif
+    }
+    properties[kCGImageDestinationLossyCompressionQuality] = compressionQuality
+
+    let output = NSMutableData()
+    guard
+      let destination = CGImageDestinationCreateWithData(
+        output, UTType.jpeg.identifier as CFString, 1, nil)
+    else {
+      return nil
+    }
+    CGImageDestinationAddImage(destination, cgImage, properties as CFDictionary)
+    guard CGImageDestinationFinalize(destination) else {
+      return nil
+    }
+    return output as Data
   }
 
   static func write(imageData: Data?, to: URL) throws {
