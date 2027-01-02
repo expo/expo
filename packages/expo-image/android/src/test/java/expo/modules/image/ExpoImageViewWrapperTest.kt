@@ -46,6 +46,19 @@ class ExpoImageViewWrapperTest {
   }
 
   @Test
+  fun appliesSharedAnimationTickToTheSecondImageViewWhenItIsCreated() {
+    val wrapper = createWrapper()
+    wrapper.sharedAnimationTick = true
+
+    wrapper.display(ColorDrawable(Color.RED))
+    wrapper.display(ColorDrawable(Color.BLUE))
+
+    val imageViews = wrapper.imageViews()
+    assertEquals(2, imageViews.size)
+    assertTrue(imageViews.all { it.sharedAnimationTick })
+  }
+
+  @Test
   fun fadesInTheFirstImageWithoutASecondImageView() {
     val wrapper = createWrapper()
     wrapper.attach()

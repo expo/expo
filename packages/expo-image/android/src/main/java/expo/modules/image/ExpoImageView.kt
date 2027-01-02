@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.PorterDuff
 import android.graphics.RectF
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -13,6 +14,7 @@ import android.view.ViewConfiguration
 import android.widget.ImageView
 import androidx.core.graphics.transform
 import androidx.core.view.isVisible
+import com.bumptech.glide.load.resource.gif.GifDrawable
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import expo.modules.image.enums.ContentFit
 import expo.modules.image.records.ContentPosition
@@ -33,6 +35,30 @@ class ExpoImageView(
     }
 
   var isPlaceholder: Boolean = false
+
+  internal var sharedAnimationTick = false
+    set(value) {
+      field = value
+      if (value) {
+        SharedAnimationTick.isUsed = true
+      }
+    }
+
+  override fun invalidateDrawable(dr: Drawable) {
+    if (sharedAnimationTick && dr === drawable && canWaitForSharedTick(dr)) {
+      SharedAnimationTick.request(this)
+      return
+    }
+    super.invalidateDrawable(dr)
+  }
+
+  private fun canWaitForSharedTick(dr: Drawable): Boolean {
+    return (dr as? Animatable)?.isRunning == true && (dr !is GifDrawable || SharedAnimationTick.canHoldBitmaps)
+  }
+
+  internal fun onSharedAnimationTick() {
+    drawable?.let { super.invalidateDrawable(it) }
+  }
 
   internal fun recycleViewIfBindingMatches(
     target: ImageViewWrapperTarget?,

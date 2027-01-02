@@ -7,6 +7,7 @@ import com.bumptech.glide.GlideBuilder
 import com.bumptech.glide.Registry
 import com.bumptech.glide.annotation.GlideModule
 import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
+import com.bumptech.glide.load.engine.cache.MemorySizeCalculator
 import com.bumptech.glide.load.resource.gif.ByteBufferGifDecoder
 import com.bumptech.glide.load.resource.gif.GifDrawable
 import com.bumptech.glide.load.resource.gif.StreamGifDecoder
@@ -26,6 +27,10 @@ class ExpoImageAppGlideModule : AppGlideModule() {
     builder.setDiskCache(
       ExpoImageDiskCache.Factory(InternalCacheDiskCacheFactory(context))
     )
+
+    // The same size as Glide's default pool.
+    val bitmapPoolSize = MemorySizeCalculator.Builder(context).build().bitmapPoolSize
+    builder.setBitmapPool(SharedAnimationTickBitmapPool(bitmapPoolSize.toLong()))
 
     builder.setLogLevel(
       if (BuildConfig.ALLOW_GLIDE_LOGS) {
