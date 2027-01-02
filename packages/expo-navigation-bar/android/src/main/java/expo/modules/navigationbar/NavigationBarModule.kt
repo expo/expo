@@ -7,6 +7,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.Window
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -49,6 +50,17 @@ internal fun Window.setNavigationBarStyle(
 
   WindowInsetsControllerCompat(this, decorView).run {
     isAppearanceLightNavigationBars = hasLightBackground
+  }
+
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    insetsController?.setSystemBarsAppearance(
+      if (hasLightBackground) {
+        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+      } else {
+        0
+      },
+      WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+    )
   }
 }
 
