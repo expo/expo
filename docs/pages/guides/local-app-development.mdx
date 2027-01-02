@@ -88,9 +88,9 @@ Then press <kbd>A</kbd> for Android or <kbd>I</kbd> for iOS in the terminal to l
 | `npx expo run:android` / `npx expo run:ios` | Compiles native code, installs the app, starts Metro. | First build, after adding a native library, or after modifying a config plugin. |
 | `npx expo start`                            | Starts only the Metro bundler.                        | Daily development when only changing JavaScript or TypeScript code.             |
 
-To modify your project's configuration or native code after the first build, you will have to rebuild your project using `npx expo run:android|ios` again. Running `npx expo prebuild` again layers the changes on top of existing files. It may also produce different results after the build.
+To modify your project's configuration or native code after the first build, you will have to rebuild your project using `npx expo run:android|ios` again. In SDK 57 and later, running `npx expo prebuild` again [deletes the existing native directories and generates them again](/workflow/continuous-native-generation/#clean), so any manual changes to them are lost.
 
-To avoid this, the native directories are automatically added to the project's **.gitignore** when you create a new project, and you can use `npx expo prebuild --clean` command. This ensures that the project is always managed, and the [`--clean` flag](/workflow/continuous-native-generation/#clean) will delete existing directories before regenerating them. You can use [app config](/workflow/configuration/) or create a [config plugin](/config-plugins/introduction/) to modify your project's configuration or code inside the native directories.
+The native directories are automatically added to the project's **.gitignore** when you create a new project. This ensures that the project is always managed. You can use [app config](/workflow/configuration/) or create a [config plugin](/config-plugins/introduction/) to modify your project's configuration or code inside the native directories.
 
 To learn more about how compilation and prebuild works, see the following guides:
 

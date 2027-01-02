@@ -42,7 +42,7 @@ Prebuild can be used by running:
   }}
 />
 
-This creates the **android** and **ios** directories for running your React code. If you modify the generated directories manually then you risk losing your changes the next time you run `npx expo prebuild --clean`. Instead, use [config plugins](/config-plugins/introduction/), which are functions that perform modifications on native projects during prebuild.
+This creates the **android** and **ios** directories for running your React code. If you modify the generated directories manually then you risk losing your changes the next time you run `npx expo prebuild`. Instead, use [config plugins](/config-plugins/introduction/), which are functions that perform modifications on native projects during prebuild.
 
 We highly recommend using Prebuild for the reasons listed in the [common questions](#prebuild) section, but the system is [fully optional](#optionality), and you can stop using it at any time.
 
@@ -139,13 +139,17 @@ All installations can be skipped by passing the `--no-install` command, which is
 
 ## Clean
 
-The `--clean` option deletes any existing native directories before generating. Re-running `npx expo prebuild` without the `--clean` option will layer changes on top of the existing files, which is faster, but may not produce the same results in some cases.
+In SDK 57 and later, `npx expo prebuild` deletes the existing native directories of the selected platforms and generates them again. Save any manual changes to these directories before you run the command.
 
-For example, some config plugins aren't idempotent. When a project utilizes multiple "dangerous modifiers" to add regex changes to an app's code, it can lead to unexpected behavior. This is why using the `--clean` option is the safest way to use the prebuild command and is generally recommended in most cases.
+To apply changes on top of the existing files instead, use the `--no-clean` option. It is faster, but may not produce the same results in some cases.
 
-### Using `--clean` option
+For example, some config plugins aren't idempotent. When a project utilizes multiple "dangerous modifiers" to add regex changes to an app's code, it can lead to unexpected behavior. This is why the default behavior is the safest way to use the prebuild command and is generally recommended in most cases.
 
-When using the `--clean` option, you'll be warned if you have any uncommitted changes to your git code repository, as this option will delete and recreate all of your native project files. This prompt is optional and will be skipped when encountered in CI. You can disable this check by enabling the environment variable `EXPO_NO_GIT_STATUS=1`.
+In SDK 56 and earlier, `npx expo prebuild` keeps the existing files by default. Use the `--clean` option to delete and generate the native directories again.
+
+### Uncommitted changes
+
+In SDK 55 and later, Prebuild doesn't warn you about uncommitted changes in your git repository before it deletes the existing native directories. To be warned and asked to confirm first, set the environment variable `EXPO_NO_GIT_STATUS=0`. This prompt is skipped in CI.
 
 There are cases where developers may want to swap between workflows often. For example, you may want to build custom functionality natively in Android Studio and Xcode, and then move that functionality into local config plugins.
 
