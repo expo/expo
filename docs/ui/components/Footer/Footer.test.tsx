@@ -10,15 +10,19 @@ describe('Footer', () => {
     const router = { pathname: '/example/' };
     renderWithTestRouter(<Footer title="test-title" />, router);
 
-    screen.getByText('Ask a question on the forums');
-    screen.getByText('Edit this page');
+    screen.getByText('Share your feedback');
+    expect(screen.getByRole('link', { name: 'Expo' }).getAttribute('href')).toBe(
+      'https://expo.dev'
+    );
   });
 
-  test('displays forums link with tag', () => {
+  test('does not repeat links from the page header and sidebar', () => {
     const router = { pathname: '/sdk/' };
     renderWithTestRouter(<Footer title="test-title" />, router);
 
-    screen.getByText('Ask a question on the forums about test-title');
+    expect(screen.queryByText('Edit this page')).toBeNull();
+    expect(screen.queryByText(/Ask a question on the forums/)).toBeNull();
+    expect(screen.queryByText('Newsletter')).toBeNull();
   });
 
   test('displays issues link', () => {

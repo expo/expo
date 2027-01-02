@@ -1,3 +1,5 @@
+import { Button, mergeClasses } from '@expo/styleguide';
+import { SearchMdIcon } from '@expo/styleguide-icons/outline/SearchMdIcon';
 import type { SharedAskAiEntry } from '@expo/styleguide-search-ui';
 import { CommandMenuTrigger, useCommandMenuShortcut } from '@expo/styleguide-search-ui/trigger';
 import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
@@ -13,12 +15,14 @@ const CommandMenu = lazy(() =>
 
 type SearchProps = {
   mainSection?: string;
+  // Shows an icon button in place of the search field, for the collapsed sidebar.
+  isCompact?: boolean;
 };
 
 const { LATEST_VERSION } = versions;
 const isDev = process.env.NODE_ENV === 'development';
 
-export const Search = ({ mainSection }: SearchProps) => {
+export const Search = ({ mainSection, isCompact = false }: SearchProps) => {
   const { version } = usePageApiVersion();
   const [open, setOpen] = useState(false);
   const [expoDashboardItems, setExpoDashboardItems] = useState<ReactNode[]>([]);
@@ -86,10 +90,28 @@ export const Search = ({ mainSection }: SearchProps) => {
           />
         </Suspense>
       )}
-      <CommandMenuTrigger
-        setOpen={setOpen}
-        className="mb-2.5 hocus:bg-element hocus:dark:bg-subtle"
-      />
+      {isCompact ? (
+        <Button
+          type="button"
+          theme="quaternary"
+          size="xs"
+          className={mergeClasses(
+            'inline-flex size-8 items-center justify-center rounded-lg p-0! text-icon-secondary',
+            'hover:bg-element focus-visible:ring-2 focus-visible:ring-palette-blue9 focus-visible:outline-none'
+          )}
+          aria-label="Search"
+          title="Search"
+          onClick={() => {
+            setOpen(true);
+          }}>
+          <SearchMdIcon aria-hidden="true" className="icon-sm" />
+        </Button>
+      ) : (
+        <CommandMenuTrigger
+          setOpen={setOpen}
+          className="w-full rounded-full hocus:bg-element hocus:dark:bg-subtle"
+        />
+      )}
     </>
   );
 };

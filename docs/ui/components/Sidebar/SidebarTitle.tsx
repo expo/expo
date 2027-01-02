@@ -2,7 +2,6 @@ import type { ComponentType, HTMLAttributes, PropsWithChildren } from 'react';
 
 import { NavigationRoute } from '~/types/common';
 
-import { LABEL } from '../Text';
 import { SidebarBadges } from './SidebarBadges';
 
 type SidebarTitleProps = {
@@ -11,14 +10,15 @@ type SidebarTitleProps = {
   info?: NavigationRoute;
 } & PropsWithChildren;
 
-export const SidebarTitle = ({ children, Icon, sectionName, info }: SidebarTitleProps) => (
+export const SidebarTitle = ({ children, sectionName, info }: SidebarTitleProps) => (
   <div
-    className="relative -mr-4 ml-3 flex items-center gap-2 pb-1"
+    className="relative flex items-center px-3 py-2"
     {...(sectionName && { 'data-section-name': sectionName })}>
-    {Icon && <Icon aria-hidden="true" className="icon-sm" />}
-    <LABEL weight="medium" crawlable={false}>
+    <span
+      className="font-mono text-xs leading-none font-medium tracking-[-0.5px] text-tertiary uppercase"
+      data-nosnippet>
       {children}
-    </LABEL>
-    {info && <SidebarBadges info={info} className="ml-0" />}
+    </span>
+    {info && <SidebarBadges info={info} className="ml-2" />}
   </div>
 );

@@ -1,4 +1,3 @@
-import { mergeClasses } from '@expo/styleguide';
 import type { PropsWithChildren, ComponentType } from 'react';
 
 import { NavigationType, NavigationRoute } from '~/types/common';
@@ -19,14 +18,7 @@ export const Sidebar = ({ routes = [] }: SidebarProps) => {
   };
 
   return (
-    <nav className="relative w-70 bg-default p-4 max-lg:w-full" data-sidebar>
-      <div
-        className={mergeClasses(
-          'pointer-events-none fixed left-0 z-10 -mt-5.5 h-8 w-68.25',
-          'bg-linear-to-b from-default to-transparent opacity-90',
-          'max-lg:hidden'
-        )}
-      />
+    <nav className="relative w-full py-4 max-lg:bg-default max-lg:px-4" data-sidebar>
       {routes.map(route => {
         if (!route) {
           return null;

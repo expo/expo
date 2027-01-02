@@ -1,8 +1,8 @@
 import { DocsLogo } from '@expo/styleguide';
 import { PlanEnterpriseIcon } from '@expo/styleguide-icons/custom/PlanEnterpriseIcon';
-import { BookOpen02DuotoneIcon } from '@expo/styleguide-icons/duotone/BookOpen02DuotoneIcon';
-import { GraduationHat02DuotoneIcon } from '@expo/styleguide-icons/duotone/GraduationHat02DuotoneIcon';
-import { Home02DuotoneIcon } from '@expo/styleguide-icons/duotone/Home02DuotoneIcon';
+import { BookOpen01Icon } from '@expo/styleguide-icons/outline/BookOpen01Icon';
+import { GraduationHat02Icon } from '@expo/styleguide-icons/outline/GraduationHat02Icon';
+import { Home02Icon } from '@expo/styleguide-icons/outline/Home02Icon';
 import type { ComponentType, HTMLAttributes } from 'react';
 
 import { buildLocalePath, hasJapaneseTranslation } from '~/common/i18n';
@@ -15,20 +15,30 @@ type MainSection = {
 };
 
 export const MAIN_SECTIONS: MainSection[] = [
-  { group: 'home', messageId: 'navHome', href: '/', Icon: Home02DuotoneIcon },
+  { group: 'home', messageId: 'navHome', href: '/', Icon: Home02Icon },
   {
     group: 'general',
     messageId: 'navGuides',
     href: '/guides/overview/',
-    Icon: BookOpen02DuotoneIcon,
+    Icon: BookOpen01Icon,
   },
-  { group: 'eas', messageId: 'navEas', href: '/eas/', Icon: PlanEnterpriseIcon },
-  { group: 'reference', messageId: 'navReference', href: '/versions/latest/', Icon: DocsLogo },
+  {
+    group: 'eas',
+    messageId: 'navEas',
+    href: '/eas/',
+    Icon: PlanEnterpriseIcon,
+  },
+  {
+    group: 'reference',
+    messageId: 'navReference',
+    href: '/versions/latest/',
+    Icon: DocsLogo,
+  },
   {
     group: 'learn',
     messageId: 'navLearn',
     href: '/tutorial/overview/',
-    Icon: GraduationHat02DuotoneIcon,
+    Icon: GraduationHat02Icon,
   },
 ];
 

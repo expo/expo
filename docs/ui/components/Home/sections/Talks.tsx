@@ -1,39 +1,11 @@
-import { Button, mergeClasses } from '@expo/styleguide';
-import { ArrowRightIcon } from '@expo/styleguide-icons/outline/ArrowRightIcon';
+import { mergeClasses } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import { AtSignIcon } from '@expo/styleguide-icons/outline/AtSignIcon';
 import { Users02Icon } from '@expo/styleguide-icons/outline/Users02Icon';
 import { type PropsWithChildren } from 'react';
 
-import { TALKS, Talk } from '~/public/static/talks';
-import { Header } from '~/ui/components/Home/components';
+import { type Talk } from '~/public/static/talks';
 import { CALLOUT, LABEL, A } from '~/ui/components/Text';
-
-export function Talks() {
-  return (
-    <>
-      <div className="mt-3 flex items-center gap-2">
-        <Header
-          title="Watch our latest talks"
-          description="Explore our team's presentations. Stay informed and gain expertise."
-          className="mt-0"
-        />
-        <Button
-          theme="secondary"
-          className="ml-auto"
-          rightSlot={<ArrowRightIcon aria-hidden="true" />}
-          href="/additional-resources/#talks">
-          See more talks
-        </Button>
-      </div>
-      <TalkGridWrapper>
-        {TALKS.filter(talk => talk.home).map(talk => (
-          <TalkGridCell key={talk.videoId} {...talk} />
-        ))}
-      </TalkGridWrapper>
-    </>
-  );
-}
 
 export function TalkGridWrapper({ children }: PropsWithChildren) {
   return (
