@@ -117,11 +117,29 @@ Hinge actions return an error on a device that does not fold.
 
 ## Install an app
 
-`app.install` uploads an iOS Simulator build from your computer and installs it on the simulator. Pass the **.app** folder, or a **.tar.gz** or **.tgz** archive of it:
+Use `app.install` to upload an iOS Simulator build from your computer. This action rejects **.ipa** and **.zip** files. If an **.ipa** contains a Simulator build, unzip it and pass the **.app** folder inside **Payload**.
 
-<Terminal cmd={['$ eas simulator:control app.install ./MyApp.app --id <session-id>']} />
+Before uploading, run `eas simulator:control --id <session-id> --json`. Check that the `app.install` entry includes `"uploadArchive": "tar.gz"`. Without this field, EAS CLI 27.8.0 or later reports `This simulator host does not support app archives`. If you see this error, start a new session that supports archive uploads.
 
-EAS CLI compresses a **.app** folder before the upload. It refuses any **.ipa** or **.zip** file, including an **.ipa** that contains an iOS Simulator build. To install such an **.ipa**, unzip it and pass the **.app** folder inside its **Payload** folder.
+With EAS CLI 27.8.0 or later, pass the **.app** folder directly. EAS CLI compresses it before upload. This example uses the output path from the [native iOS build command](/eas/simulators/works-with/native-ios-and-android/#build-for-the-emulator-or-simulator):
+
+<Terminal
+  cmd={[
+    '$ eas simulator:control app.install \\',
+    '  ./build/Build/Products/Debug-iphonesimulator/MyApp.app --id <session-id>',
+  ]}
+  cmdCopy="eas simulator:control app.install ./build/Build/Products/Debug-iphonesimulator/MyApp.app --id <session-id>"
+/>
+
+You can also upload a **.tar.gz** or **.tgz** archive that contains the **.app** folder. EAS CLI versions earlier than 27.8.0 require an archive. Compress the folder first:
+
+<Terminal
+  cmd={[
+    '$ tar -czf MyApp.app.tar.gz -C ./build/Build/Products/Debug-iphonesimulator MyApp.app',
+    '$ eas simulator:control app.install ./MyApp.app.tar.gz --id <session-id>',
+  ]}
+  cmdCopy="tar -czf MyApp.app.tar.gz -C ./build/Build/Products/Debug-iphonesimulator MyApp.app && eas simulator:control app.install ./MyApp.app.tar.gz --id <session-id>"
+/>
 
 A controller can also install a **.app** folder. See [Install a local build](/eas/simulators/how-to/install-your-app/#install-a-local-build).
 

@@ -27,10 +27,10 @@ The four start flags are mutually exclusive. Pass at most one of them. A session
 
 A remote device is a simulator or an emulator, not a physical phone. Build for that target:
 
-| Platform | Required build                                                                                      | Fails to install                                           |
-| -------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Android  | An **.apk**. With Expo Build, [build an APK](/build-reference/apk/).                                | An **.aab**.                                               |
-| iOS      | An iOS Simulator build. With Expo Build, set [`ios.simulator: true`](/build-reference/simulators/). | A device build, such as an **.ipa** for a physical device. |
+| Platform | Required build                                                                                      | Fails to install                   |
+| -------- | --------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Android  | An **.apk**. With Expo Build, [build an APK](/build-reference/apk/).                                | An **.aab**.                       |
+| iOS      | An iOS Simulator build. With Expo Build, set [`ios.simulator: true`](/build-reference/simulators/). | A build for a physical iOS device. |
 
 This Expo Build profile creates an installable build for both platforms:
 
