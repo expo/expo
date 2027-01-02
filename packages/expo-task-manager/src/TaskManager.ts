@@ -127,10 +127,12 @@ Promise.resolve().then(() => {
 
 // @needsAudit
 /**
- * Defines task function. It must be called in the global scope of your JavaScript bundle,
- * not inside a React component. When the application is launched in
- * the background, no components are mounted, so the task must already be registered at
- * module load time.
+ * Defines a task. Call `TaskManager.defineTask` synchronously at the top level of a module
+ * that your app imports at startup. A background task can run without mounting any React
+ * components. Do not define the task inside a component or an effect.
+ *
+ * On iOS, the root component can mount when the app starts in the background.
+ * Check React Native's `AppState.currentState` before starting work that requires the foreground.
  *
  * @param taskName Name of the task. It must be the same as the name you provided when registering the task.
  * @param taskExecutor A function that will be invoked when the task with given `taskName` is executed.
@@ -150,7 +152,7 @@ export function defineTask<T = unknown>(
   if (!tasks.has(taskName) && hasFinishedInitPhase) {
     console.warn(
       `TaskManager.defineTask: the task "${taskName}" was defined after the JavaScript bundle finished loading.
-The call was most likely inside a React component. Components are not mounted when the app is launched in the background. In that case this task will not be defined.
+A background event can arrive before a React component mounts or an effect runs.
 Call \`TaskManager.defineTask\` synchronously in the global scope of a module imported at startup.`
     );
   }
