@@ -70,21 +70,20 @@ describe('BottomSheet', () => {
     }
   );
 
-  itAndroid(
-    'gives the hosted content the window width when the sheet sizes to its content',
-    async () => {
-      await render(
-        <BottomSheet index={0}>
-          <View />
-        </BottomSheet>
-      );
+  itAndroid('takes the width from the sheet when the sheet sizes to its content', async () => {
+    await render(
+      <BottomSheet index={0}>
+        <View />
+      </BottomSheet>
+    );
 
-      expect(findNativeViewProps('RNHostView')).toEqual(
-        expect.objectContaining({ matchContentsHorizontal: true, matchContentsVertical: true })
-      );
-      expect(hostedViewStyle()?.width).toBe(Dimensions.get('window').width);
-    }
-  );
+    // Material 3 caps the sheet at 640 dp, narrower than the window in landscape or on a tablet.
+    expect(findNativeViewProps('RNHostView')).toEqual(
+      expect.objectContaining({ matchContentsHorizontal: false, matchContentsVertical: true })
+    );
+    // Unbounded, the first measure lays a flex: 1 Text out on one line, past the sheet's edge.
+    expect(hostedViewStyle()).toEqual({ maxWidth: Dimensions.get('window').width });
+  });
 
   itIOS(
     'selects the requested detent on the first render after the index and snap points change',

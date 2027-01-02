@@ -209,12 +209,14 @@ export function BottomSheet(props: BottomSheetProps) {
               shouldDismissOnBackPress: enablePanDownToClose,
               shouldDismissOnClickOutside: enablePanDownToClose,
             }}>
-            <RNHostView matchContents={fitToContents}>
-              {/* With matchContents, RNHostView lays the hosted view out at its own size, so `width` gives it
-                  the sheet width while its height stays content-sized. Otherwise flexGrow:1 + height:0
-                  (flex-basis 0) fills RNHostView's measured height without inheriting the scrollable
-                  child's content height, which would block scrolling to the end. */}
-              <View style={fitToContents ? { width } : { flexGrow: 1, height: 0 }}>
+            <RNHostView matchContents={fitToContents ? { vertical: true } : false}>
+              {/* With vertical matchContents, RNHostView takes the width from the sheet, which can be
+                  narrower than the window, and the height from the content. The first measure runs before
+                  Compose reports the sheet width, so maxWidth keeps it within the window, as boundedByHost
+                  does on iOS. Otherwise flexGrow:1 + height:0 (flex-basis 0) fills RNHostView's measured
+                  height without inheriting the scrollable child's content height, which would block
+                  scrolling to the end. */}
+              <View style={fitToContents ? { maxWidth: width } : { flexGrow: 1, height: 0 }}>
                 <SheetScrollContextReset>{children}</SheetScrollContextReset>
               </View>
             </RNHostView>
