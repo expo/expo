@@ -334,7 +334,10 @@ export interface ImageProps extends Omit<ViewProps, 'style' | 'children'> {
 
   /**
    * Determines if an image should automatically begin playing if it is an
-   * animated image.
+   * animated image. The value is only read when an image loads.
+   *
+   * > **Note:** Changing this prop after the image has loaded does not start or stop the animation.
+   * > Use the [`startAnimating`](#startanimating) and [`stopAnimating`](#stopanimating) methods instead.
    * @default true
    * @platform android
    * @platform ios
