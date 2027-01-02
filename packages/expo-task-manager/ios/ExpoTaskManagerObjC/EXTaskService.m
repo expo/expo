@@ -596,18 +596,24 @@
     request = nil;
   }];
 
+  // The callback above runs on whichever thread finishes the last task and sets the shared
+  // __block `request` to nil, which can release the request while this method is still using it.
+  // A local strong reference keeps it alive until this method returns; the __block variable still
+  // breaks the retain cycle.
+  EXTaskExecutionRequest *strongRequest = request;
+
   @synchronized (_lockTarget) {
-    [_requests addObject:request];
+    [_requests addObject:strongRequest];
   }
 
   [self _iterateTasksUsingBlock:^(id<EXTaskInterface> task) {
     if ([task.consumer.class respondsToSelector:@selector(supportsLaunchReason:)] && [task.consumer.class supportsLaunchReason:launchReason]) {
-      [self _addTask:task toRequest:request withInfo:userInfo];
+      [self _addTask:task toRequest:strongRequest withInfo:userInfo];
     }
   }];
-  
+
   // Evaluate request immediately if no tasks were added.
-  [request maybeEvaluate];
+  [strongRequest maybeEvaluate];
 }
 
 /**
