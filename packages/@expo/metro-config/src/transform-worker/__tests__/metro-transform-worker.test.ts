@@ -967,6 +967,39 @@ export const output = [primary, alpha];`;
   ]);
 });
 
+it('keeps non-finite numeric literals in the serialized React Compiler AST', async () => {
+  const contents = `export function pick(limit) {
+  return limit ?? 1e400;
+}`;
+  const config = { ...baseConfig, unstable_noxcturnalTransformWorker: false };
+  const result = await Transformer.transform(
+    config,
+    '/root',
+    'local/file.js',
+    Buffer.from(contents, 'utf8'),
+    {
+      ...baseTransformOptions,
+      dev: false,
+      experimentalImportSupport: true,
+      customTransformOptions: { __proto__: null, optimize: true, reactCompiler: 'true' },
+    }
+  );
+
+  const literalValues: unknown[] = [];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node === null || typeof node !== 'object') return;
+    const record = node as Record<string, unknown>;
+    if (record.type === 'NumericLiteral') literalValues.push(record.value);
+    Object.values(record).forEach(visit);
+  };
+  visit(result.output[0]!.data.ast);
+
+  expect(result.output[0]!.data.reconcile).toBeDefined();
+  expect(literalValues).toContain(Infinity);
+  expect(literalValues).not.toContain(null);
+});
+
 it('finalizes native dependency export metadata without exposing its mutable sets', async () => {
   const contents = `import 'side-effect';
 import primary from 'default-import';

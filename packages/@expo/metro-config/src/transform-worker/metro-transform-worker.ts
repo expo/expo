@@ -647,7 +647,7 @@ async function transformJS(
           dependencies,
           // React compiler adds symbols to the AST which break threading. This will ensure the
           // AST and other properties are fully serialized before being sent to the worker.
-          output: JSON.parse(JSON.stringify(output)),
+          output: JSON.parse(JSON.stringify(output, encodeNonFiniteNumber), decodeNonFiniteNumber),
         };
       } catch (error: any) {
         throw new Error(`Failed to serialize output for file ${file.filename}: ${error}`);
@@ -659,6 +659,25 @@ async function transformJS(
     dependencies,
     output,
   };
+}
+
+// JSON has no Infinity, -Infinity or NaN and writes each as `null`. Babel parses a literal
+// such as `1e400` as a NumericLiteral whose `value` is Infinity, and minifiers emit that
+// literal for Infinity, so the serialized AST must carry these values through the round trip.
+const NON_FINITE_NUMBER_KEY = '__expoNonFiniteNumber';
+
+function encodeNonFiniteNumber(_key: string, value: unknown): unknown {
+  return typeof value === 'number' && !Number.isFinite(value)
+    ? { [NON_FINITE_NUMBER_KEY]: String(value) }
+    : value;
+}
+
+function decodeNonFiniteNumber(_key: string, value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || keys[0] !== NON_FINITE_NUMBER_KEY) return value;
+  const encoded = (value as Record<string, unknown>)[NON_FINITE_NUMBER_KEY];
+  return typeof encoded === 'string' ? Number(encoded) : value;
 }
 
 /** Transforms an asset file. */
