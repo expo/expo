@@ -55,6 +55,25 @@ describe(resolveModuleAsync, () => {
     });
   });
 
+  it('exports the modules of a local package in `$local`', async () => {
+    const name = 'local-module';
+    const revision = {
+      name,
+      path: path.join('modules', name),
+      version: '0.0.1',
+      config: new ExpoModuleConfig({
+        platforms: ['android'],
+        android: { path: 'android' },
+      }),
+    };
+
+    expect(await resolveModuleAsync(name, { ...revision, isLocal: true })).toMatchObject({
+      packageName: 'local-module',
+      exportedPackageName: '$local',
+    });
+    expect(await resolveModuleAsync(name, revision)).not.toHaveProperty('exportedPackageName');
+  });
+
   it('should default an Android publication to the package version', async () => {
     const name = 'react-native-third-party';
     const pkgDir = path.join('node_modules', name);

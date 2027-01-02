@@ -30,6 +30,15 @@ data class ExpoAutolinkingConfig(
   val allAarProjects: List<GradleAarProject>
     get() = modules.flatMap { it.projects }.flatMap { it.aarProjects }
 
+  /**
+   * Returns the name under which `expo.packages` exports the modules of the given gradle project,
+   * or `null` when no module declares that project.
+   */
+  fun getExportedPackageName(projectName: String): String? {
+    val module = modules.find { module -> module.projects.any { it.name == projectName } }
+    return module?.exportedPackageName ?: module?.packageName
+  }
+
   fun toJson(): String {
     return Json.encodeToString(serializer(), this)
   }
@@ -82,6 +91,11 @@ data class MavenRepo(
 data class ExpoModule(
   val packageName: String,
   val packageVersion: String,
+  /**
+   * Set when `expo.packages` exports the modules under a name other than [packageName].
+   * Local modules use `$local`.
+   */
+  val exportedPackageName: String? = null,
   val projects: List<GradleProject> = emptyList(),
   val plugins: List<GradlePlugin> = emptyList(),
 )

@@ -7,4 +7,10 @@ interface AutolinkingIntegration {
   fun getExpoDependency(project: Project, name: String): Any
 
   fun getShouldUsePublicationScriptPath(project: Project): File?
+
+  /**
+   * Returns the name under which `expo.packages` exports the modules of the given project,
+   * or `null` when it's unknown.
+   */
+  fun getExportedPackageName(project: Project): String?
 }

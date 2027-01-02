@@ -145,7 +145,7 @@ function createMissingPackageError(packageName) {
         `find the package or this file. Add a 'mocks/native' file to the package (the ` +
         `\`expo-modules mockgen\` command generates it from the Swift code), or assign a mock to ` +
         `\`globalThis.expo.packages['${packageName}']\` in a Jest setup file.`
-      : `Like native, only iOS has packages, and the tests run on ${platform}. Read the modules with ` +
+      : `jest-expo creates package objects only on iOS, and the tests run on ${platform}. Read the modules with ` +
         `\`requireNativeModule\` on this platform, or assign a mock to ` +
         `\`globalThis.expo.packages['${packageName}']\` in a Jest setup file.`;
   return new Error(`Cannot find native modules of the '${packageName}' package in Jest. ${reason}`);
@@ -153,7 +153,7 @@ function createMissingPackageError(packageName) {
 
 /**
  * Returns the mock of the package with the given name, or `undefined` when the package has no mock.
- * Like native, only iOS has packages.
+ * Only iOS has packages in Jest, because the mocks are generated from the Swift code.
  */
 function getNativePackageMock(packageName) {
   if (require('react-native').Platform.OS !== 'ios') {

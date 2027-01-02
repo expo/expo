@@ -14,6 +14,7 @@ import expo.modules.plugin.android.createExpoPublishToMavenLocalTask
 import expo.modules.plugin.android.createReleasePublication
 import expo.modules.plugin.android.validateProjectConfiguration
 import expo.modules.plugin.gradle.ExpoModuleExtension
+import io.github.expo.modules.v2.gradle.ExpoModulesV2GradleExtension
 import io.github.expo.pika.PikaGradleExtension
 import org.gradle.api.Project
 import org.gradle.api.publish.PublishingExtension
@@ -40,8 +41,15 @@ internal fun Project.applyPikaPlugin() {
   pika.introspectableAnnotation("expo.modules.kotlin.views.OptimizedComposeProps")
 }
 
-internal fun Project.applyExpoModulesV2Plugin() {
+internal fun Project.applyExpoModulesV2Plugin(autolinking: AutolinkingIntegration) {
   applyPluginIfNeeded("io.github.expo.modules.v2")
+
+  // The compiler plugin records the package name on each module, also in the published AAR,
+  // so the app can group the modules by package in `expo.packages`.
+  extensions
+    .getByType(ExpoModulesV2GradleExtension::class.java)
+    .packageName
+    .convention(autolinking.getExportedPackageName(this))
 }
 
 private fun Project.applyPluginIfNeeded(id: String) {

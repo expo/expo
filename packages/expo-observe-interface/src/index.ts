@@ -292,8 +292,8 @@ function warnIfEnabledInOutdatedObserve(name: string): void {
 }
 
 /**
- * Finds the `ObserveIntegrations` module of `expo-observe`. On iOS it is in `expo.packages`. Android
- * has no `expo.packages`, so there the module is found by its name.
+ * Finds the `ObserveIntegrations` module of `expo-observe`. On iOS it is in `expo.packages`. On Android
+ * it uses the Expo Modules API 1.0, so it is not in `expo.packages` and is found by its name.
  */
 function getHost(): NativeObserveIntegrations | null {
   // `requireOptionalNative` is missing from older versions of `expo-modules-core`.

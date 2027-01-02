@@ -30,7 +30,7 @@ abstract class ExpoModulesGradlePlugin : Plugin<Project> {
         configurePika(shouldBeEnabled = expoModuleExtension.enableCompileTimeOptimization)
 
         if (expoModuleExtension.v2) {
-          applyExpoModulesV2Plugin()
+          applyExpoModulesV2Plugin(expoModuleExtension.autolinking)
         }
 
         applyPublishing(expoModuleExtension)

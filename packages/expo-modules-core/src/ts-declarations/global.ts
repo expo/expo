@@ -42,9 +42,10 @@ declare namespace ExpoGlobal {
   export let modules: Record<string, any>;
 
   /**
-   * Host object that is used to access the native modules and shared object classes of each npm package,
+   * Object that is used to access the native modules and shared object classes of each npm package,
    * for example `expo.packages['expo-audio'].AudioPlayer`. It has the modules declared with the Expo Modules API 2.0
-   * macros (`@ExpoModule`).
+   * (`@ExpoModule`). On Android, a package has only modules, and shared object classes are members of their modules.
+   * @platform android
    * @platform ios
    */
   export let packages: Record<string, any>;

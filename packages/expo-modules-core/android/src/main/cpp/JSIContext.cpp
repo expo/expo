@@ -3,6 +3,7 @@
 #include "ExpoHeader.pch"
 #include "JSIContext.h"
 #include "Exceptions.h"
+#include "ExpoPackagesHostObject.h"
 #include "JavaReferencesCache.h"
 #include "JSReferencesCache.h"
 #include "JSIUtils.h"
@@ -31,6 +32,8 @@ void JSIContext::registerNatives() {
                                     JSIContext::jniSetNativeStateForSharedObject),
                    makeNativeMethod("installModuleClasses",
                                     JSIContext::installModuleClasses),
+                   makeNativeMethod("installExpoPackages",
+                                    JSIContext::installExpoPackages),
                  });
 }
 
@@ -324,6 +327,39 @@ void JSIContext::installModuleClasses() {
   );
 
   sharedObjectClass.setProperty(runtime, "__resolveInWorklet", std::move(resolveInWorklet));
+}
+
+void JSIContext::installExpoPackages(
+  jni::alias_ref<jni::JArrayClass<jstring>> packageNames,
+  jni::alias_ref<jni::JArrayClass<jni::JArrayClass<jstring>::javaobject>> moduleNames
+) {
+  auto &runtime = runtimeHolder->get();
+  auto coreObject = common::getCoreObject(runtime);
+
+  if (coreObject.hasProperty(runtime, "packages")) {
+    return;
+  }
+
+  ExpoPackagesHostObject::ModuleNames modulesByPackage;
+  for (size_t i = 0; i < packageNames->size(); i++) {
+    auto packageModules = moduleNames->getElement(i);
+    auto &names = modulesByPackage[packageNames->getElement(i)->toStdString()];
+    names.reserve(packageModules->size());
+    for (size_t j = 0; j < packageModules->size(); j++) {
+      names.push_back(packageModules->getElement(j)->toStdString());
+    }
+  }
+
+  auto packages = jsi::Object::createFromHostObject(
+    runtime,
+    std::make_shared<ExpoPackagesHostObject>(std::move(modulesByPackage))
+  );
+
+  // A read-only and enumerable property, like `expo.packages` on iOS.
+  common::defineProperty(runtime, &coreObject, "packages", common::PropertyDescriptor{
+    .enumerable = true,
+    .value = jsi::Value(std::move(packages))
+  });
 }
 
 void JSIContext::prepareForDeallocation() noexcept {

@@ -21,40 +21,82 @@ class ExpoModulesV2Host {
         return
       }
 
-      val modules = try {
-        autolinkedModules()
+      val provider: ExpoModulesV2Provider?
+      val modules: List<Module>
+      try {
+        provider = autolinkedProvider()
+        modules = provider?.getModules().orEmpty().map(::instantiate)
       } catch (e: Throwable) {
         logger.error("❌ Cannot collect Expo Modules v2 modules: $e", e)
         return
       }
 
-      if (modules.isEmpty()) {
-        return
-      }
-
-      try {
-        // Must run before `ReactRuntime` initializes. Its superclass, kolibri's `NativeObject`,
-        // otherwise loads the native library under kolibri's default name, which does not exist.
-        ExpoModulesV2React.ensureLoaded()
-        // The runtime does not own this context, so `close` below closes it too.
-        val context = AppExpoContext(appContext, reactContext)
-        val attached = ReactRuntime.attach(reactContext, context = context)
-        val registered = modules.count { module -> register(attached, module) }
-        if (registered == 0) {
-          close(attached)
-          return
-        }
-        runtime = attached
-        registerViews(attached)
-        logger.info("✅ Expo Modules v2 installed $registered module(s) on globalThis.expo.modules")
-      } catch (e: Throwable) {
-        logger.error("❌ Cannot install Expo Modules v2: $e", e)
-      }
+      val moduleNames = installModules(appContext, reactContext, modules)
+      installPackages(appContext, provider, moduleNames)
     }
 
   fun uninstall() = synchronized(this) {
     runtime?.let(::close)
     runtime = null
+  }
+
+  /** Installs the modules on `expo.modules` and returns the names of those that it registered. */
+  private fun installModules(
+    appContext: AppContext,
+    reactContext: ReactApplicationContext,
+    modules: List<Module>
+  ): Map<Class<out Module>, String> {
+    val moduleNames = mutableMapOf<Class<out Module>, String>()
+    if (modules.isEmpty()) {
+      return moduleNames
+    }
+
+    try {
+      // Must run before `ReactRuntime` initializes. Its superclass, kolibri's `NativeObject`,
+      // otherwise loads the native library under kolibri's default name, which does not exist.
+      ExpoModulesV2React.ensureLoaded()
+      // The runtime does not own this context, so `close` below closes it too.
+      val context = AppExpoContext(appContext, reactContext)
+      val attached = ReactRuntime.attach(reactContext, context = context)
+      for (module in modules) {
+        register(attached, module)?.let { name -> moduleNames[module.javaClass] = name }
+      }
+      if (moduleNames.isEmpty()) {
+        close(attached)
+        return moduleNames
+      }
+      runtime = attached
+      registerViews(attached)
+      logger.info("✅ Expo Modules v2 installed ${moduleNames.size} module(s) on globalThis.expo.modules")
+    } catch (e: Throwable) {
+      logger.error("❌ Cannot install Expo Modules v2: $e", e)
+    }
+    return moduleNames
+  }
+
+  /**
+   * Installs `expo.packages` with the registered modules of each package. A failure leaves the
+   * modules available in `expo.modules`.
+   */
+  private fun installPackages(
+    appContext: AppContext,
+    provider: ExpoModulesV2Provider?,
+    moduleNames: Map<Class<out Module>, String>
+  ) {
+    try {
+      val packages = moduleNamesByPackage(
+        packages = provider?.getPackages().orEmpty(),
+        registeredNames = moduleNames,
+        hasClassicModule = appContext.registry::hasModule
+      )
+
+      appContext.runtime.jsiContext.installExpoPackages(
+        packages.keys.toTypedArray(),
+        packages.values.map { it.toTypedArray() }.toTypedArray()
+      )
+    } catch (e: Throwable) {
+      logger.error("❌ Cannot install Expo Modules v2 packages on globalThis.expo.packages: $e", e)
+    }
   }
 
   // Fabric needs the component descriptor of a view before JavaScript renders it, so the views are
@@ -67,13 +109,13 @@ class ExpoModulesV2Host {
     }
   }
 
-  private fun register(runtime: ReactRuntime, module: Module): Boolean =
+  /** Returns the name of the registered module, or null when it cannot be registered. */
+  private fun register(runtime: ReactRuntime, module: Module): String? =
     try {
       runtime.moduleRegistry.register(module)
-      true
     } catch (e: Throwable) {
       logger.error("❌ Cannot register the Expo Modules v2 module ${module.javaClass.name}: $e", e)
-      false
+      null
     }
 
   private fun close(runtime: ReactRuntime) {
@@ -82,16 +124,14 @@ class ExpoModulesV2Host {
     runtime.close()
   }
 
-  private fun autolinkedModules(): List<Module> {
-    val provider = try {
+  private fun autolinkedProvider(): ExpoModulesV2Provider? =
+    try {
       Class.forName(GENERATED_PROVIDER_CLASS)
         .getConstructor()
         .newInstance() as ExpoModulesV2Provider
     } catch (_: ClassNotFoundException) {
-      return emptyList()
+      null
     }
-    return provider.getModules().map(::instantiate)
-  }
 
   private fun instantiate(moduleClass: Class<out Module>): Module {
     val instanceField = moduleClass.declaredFields.firstOrNull {

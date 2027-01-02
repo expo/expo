@@ -56,6 +56,11 @@ export interface ModuleAndroidAarProjectInfo extends AndroidGradleAarProjectDesc
 
 export interface CommonNativeModuleDescriptor {
   packageName: string;
+  /**
+   * Name of the package that the Expo Modules API 2.0 (`@ExpoModule`) modules are exported in, when it differs
+   * from `packageName`. Local modules use `LOCAL_PACKAGE_NAME`.
+   */
+  exportedPackageName?: string;
   coreFeatures?: string[];
 }
 
@@ -73,11 +78,6 @@ export interface ModuleIosConfig {
   class: string;
 }
 export interface ModuleDescriptorIos extends CommonNativeModuleDescriptor {
-  /**
-   * Name of the package that the modules declared with the `@ExpoModule` macro are exported in, when it differs
-   * from `packageName`. Local modules use `LOCAL_PACKAGE_NAME`.
-   */
-  exportedPackageName?: string;
   modules: ModuleIosConfig[];
   /**
    * The modules from `modules` that `scan-packages` found, so they're declared with the `@ExpoModule` macro

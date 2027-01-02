@@ -136,7 +136,7 @@ export const views = { ExampleView: {}, ExamplePlayerView: { play() {} } };
 ```
 
 - `views` is an array of view names, or an object with the `@JS` functions of each view.
-- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes, the other exports and a component for each view. Like native, these package objects exist only on iOS.
+- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes, the other exports and a component for each view. On Android, jest-expo doesn't create package objects, although the native `expo.packages` has them, because the mocks are generated from the Swift code.
 - On iOS and Android, `requireNativeModule` from the code of the package returns the same module instance. Other code, for example a test file, gets the module from the package object.
 - The methods of the classes and the functions of the views are `jest.fn` mocks that call the functions of the file by default. Functions in class fields don't become mocks. A test changes a result through the mock, for example `jest.mocked(ExampleModule.isAvailable).mockReturnValue(true)`.
 - When Jest's `resetMocks` option removes the implementations of the mocks, jest-expo gives them back before each test, before the hooks of the test file. A `jest.resetAllMocks()` call in a test file removes them until the next test, so a `beforeEach` hook that calls it removes them in every test. Use `jest.clearAllMocks()` in such a hook.
