@@ -28,8 +28,9 @@ export interface ReloadScreenImageSource {
  */
 export interface ReloadScreenOptions {
   /**
-   * Background color for the reload screen.
-   * @default '#ffffff'
+   * Background color for the reload screen. By default, it follows the appearance of the app:
+   * white in light mode and black in dark mode.
+   * @default system background color
    */
   backgroundColor?: string;
 

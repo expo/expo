@@ -2,7 +2,14 @@
 
 import ExpoModulesCore
 
+#if os(iOS)
+private let defaultBackgroundColor = UIColor.systemBackground
+#elseif os(tvOS)
+// tvOS has no `systemBackground`.
+private let defaultBackgroundColor = UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
+#else
 private let defaultBackgroundColor = UIColor.white
+#endif
 private let defaultSpinnerColor = UIColor.systemBlue
 private let defaultSpinnerSize = SpinnerSize.medium
 private let defaultImageResizeMode = ImageResizeMode.contain
@@ -10,7 +17,7 @@ private let defaultImageResizeMode = ImageResizeMode.contain
 public struct ReloadScreenOptions: Record {
   public init() {}
 
-  @Field var backgroundColor: UIColor = .white
+  @Field var backgroundColor: UIColor?
   @Field var image: ReloadScreenImageSource?
   @Field var imageResizeMode: ImageResizeMode = .contain
   @Field var imageFullScreen: Bool = false

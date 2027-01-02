@@ -41,6 +41,7 @@ public class ReloadScreenManager: Reloadable {
 
   private func showReloadScreen() throws {
     let config = currentConfiguration ?? ReloadScreenConfiguration(options: nil)
+    let appWindow = SceneGeometry.keyWindow()
 
     if let windowScene = SceneGeometry.foregroundActiveScene() {
       overlayWindow = ReloadScreenWindow(windowScene: windowScene)
@@ -54,6 +55,9 @@ public class ReloadScreenManager: Reloadable {
 
     window.windowLevel = UIWindow.Level.alert + 1
     window.backgroundColor = UIColor.clear
+    // `Appearance.setColorScheme()` overrides the style of the existing windows only, so a new window
+    // would use the system style.
+    window.overrideUserInterfaceStyle = appWindow?.overrideUserInterfaceStyle ?? .unspecified
     window.isHidden = false
 
     let reloadScreenView = ReloadScreenView(frame: window.bounds)

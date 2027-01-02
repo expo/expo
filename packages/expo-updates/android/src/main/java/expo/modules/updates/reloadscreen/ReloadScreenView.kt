@@ -1,6 +1,7 @@
 package expo.modules.updates.reloadscreen
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
@@ -31,6 +32,17 @@ class ReloadScreenView @JvmOverloads constructor(
   private var currentConfiguration: ReloadScreenConfiguration? = null
   private val scope = CoroutineScope(Dispatchers.IO)
 
+  // The activity configuration includes the night mode that the app forces with `AppCompatDelegate`.
+  private val defaultBackgroundColor: Int
+    get() {
+      val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+      return if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
+        Color.BLACK
+      } else {
+        Color.WHITE
+      }
+    }
+
   init {
     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
   }
@@ -41,7 +53,7 @@ class ReloadScreenView @JvmOverloads constructor(
     if (configuration.image != null && configuration.imageFullScreen) {
       setBackgroundColor(Color.TRANSPARENT)
     } else {
-      setBackgroundColor(configuration.backgroundColor)
+      setBackgroundColor(configuration.backgroundColor ?: defaultBackgroundColor)
     }
 
     if (configuration.image != null) {
@@ -149,7 +161,7 @@ class ReloadScreenView @JvmOverloads constructor(
   private fun handleImageLoadFailure() {
     imageView?.visibility = View.GONE
     currentConfiguration?.let { config ->
-      setBackgroundColor(config.backgroundColor)
+      setBackgroundColor(config.backgroundColor ?: defaultBackgroundColor)
       addSpinner(config.spinner.copy(enabled = true))
     }
   }
