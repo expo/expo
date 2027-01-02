@@ -2,8 +2,10 @@ package expo.modules.audio.service
 
 import android.content.ComponentName
 import android.os.IBinder
+import android.util.Log
 import expo.modules.audio.AudioRecorder
 import expo.modules.audio.AudioRecordingServiceException
+import expo.modules.audio.AudioStream
 import expo.modules.audio.getRecordingServiceErrorMessage
 import expo.modules.kotlin.AppContext
 import kotlinx.coroutines.CoroutineScope
@@ -17,23 +19,40 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 
+private const val TAG = "AudioRecordingServiceConnection"
+
 class AudioRecordingServiceBinder(val service: AudioRecordingService) : android.os.Binder()
 
-class AudioRecordingServiceConnection(
-  val recorder: WeakReference<AudioRecorder>,
+class AudioRecordingServiceConnection private constructor(
+  val recorder: WeakReference<AudioRecorder>?,
+  private val client: WeakReference<*>,
   appContext: AppContext
 ) : BaseServiceConnection<AudioRecordingServiceBinder>(appContext) {
+  constructor(
+    recorder: WeakReference<AudioRecorder>,
+    appContext: AppContext
+  ) : this(recorder, recorder, appContext)
+
+  @Volatile
   var recordingServiceBinder: AudioRecordingServiceBinder? = null
     private set
   private var bindingTimeoutJob: Job? = null
 
   @Volatile
-  private var isRecorderReleased = false
+  private var isClientReleased = false
   private var bindingContinuation: Continuation<Unit>? = null
 
   fun release() {
-    isRecorderReleased = true
+    isClientReleased = true
     cancelBindingTimeout()
+    takeBindingContinuation()?.resumeWithException(AudioRecordingServiceException("The recorder has been released"))
+  }
+
+  override fun unbind() {
+    cancelBindingTimeout()
+    recordingServiceBinder = null
+    super.unbind()
+    takeBindingContinuation()?.resumeWithException(AudioRecordingServiceException("The recording service connection was unbound"))
   }
 
   fun startBindingTimeout(timeoutMs: Long = 5000) { // 5000ms is more or less the default Android system timeout for binding
@@ -43,8 +62,8 @@ class AudioRecordingServiceConnection(
       // Only the side that takes the continuation settles the binding. If a service callback
       // got it first, the binding has already been handled and must not be unbound here.
       val continuation = takeBindingContinuation() ?: return@launch
-      continuation.resumeWithException(AudioRecordingServiceException("The recording service connection has failed to connect with the recording service within ${timeoutMs}ms"))
       unbind()
+      continuation.resumeWithException(AudioRecordingServiceException("The recording service connection has failed to connect with the recording service within ${timeoutMs}ms"))
     }
   }
 
@@ -59,6 +78,19 @@ class AudioRecordingServiceConnection(
    */
   private fun takeBindingContinuation(): Continuation<Unit>? = synchronized(this) {
     bindingContinuation.also { bindingContinuation = null }
+  }
+
+  private fun failBinding(exception: Exception) {
+    cancelBindingTimeout()
+    val continuation = takeBindingContinuation()
+    // `bindService` registers the connection even when it fails, so it must be unbound.
+    // `unbind()` throws when the app context is lost. The caller must still get the binding error.
+    try {
+      unbind()
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed to unbind the recording service after a binding failure", e)
+    }
+    continuation?.resumeWithException(exception)
   }
 
   /**
@@ -85,17 +117,25 @@ class AudioRecordingServiceConnection(
           continuation.resumeWithException(AudioRecordingServiceException(message))
           return@suspendCoroutine
         }
-        val serviceRunning = startServiceAndBind(appContext, reactContext, this, AudioRecordingService::class.java, AudioRecordingService.ACTION_START_RECORDING)
+        // `onServiceConnected` runs on the main thread and can arrive before `bindService` returns,
+        // so the BINDING state, continuation, and timeout must be armed first (upstream expo/expo#54104).
+        synchronized(this) {
+          transitionToState(ServiceBindingState.BINDING)
+          bindingContinuation = continuation
+        }
+        // Without a timeout, the promise would never settle if the system never calls back.
+        startBindingTimeout()
 
-        if (!serviceRunning) {
-          continuation.resumeWithException(AudioRecordingServiceException("Failed to start the recording service"))
+        val serviceRunning = try {
+          startServiceAndBind(appContext, reactContext, this, AudioRecordingService::class.java, AudioRecordingService.ACTION_START_RECORDING)
+        } catch (e: Exception) {
+          failBinding(e)
           return@suspendCoroutine
         }
 
-        transitionToState(ServiceBindingState.BINDING)
-        bindingContinuation = continuation
-        // Without a timeout, the promise would never settle if the system never calls back.
-        startBindingTimeout()
+        if (!serviceRunning) {
+          failBinding(AudioRecordingServiceException("Failed to start the recording service"))
+        }
       }
     }
   }
@@ -103,23 +143,60 @@ class AudioRecordingServiceConnection(
   override fun onServiceConnected(componentName: ComponentName, binder: IBinder) {
     cancelBindingTimeout()
 
-    val recorder = recorder.get()
-    if (recorder == null || isRecorderReleased) {
-      transitionToState(ServiceBindingState.FAILED)
-      takeBindingContinuation()?.resumeWithException(AudioRecordingServiceException("The recorder has been deallocated"))
-      return
+    var pendingContinuation: Continuation<Unit>? = null
+    var failure: Exception? = null
+    var shouldUnbind = false
+
+    synchronized(this) {
+      val cont = bindingContinuation ?: return
+      if (bindingState != ServiceBindingState.BINDING) {
+        return
+      }
+      bindingContinuation = null
+      pendingContinuation = cont
+
+      val owner = client.get()
+      if (owner == null || isClientReleased) {
+        shouldUnbind = true
+        failure = AudioRecordingServiceException("The recorder has been deallocated")
+        return@synchronized
+      }
+
+      val serviceBinder = binder as? AudioRecordingServiceBinder
+      if (serviceBinder == null) {
+        shouldUnbind = true
+        failure = AudioRecordingServiceException("Could not bind to the recording service - invalid binder type")
+        return@synchronized
+      }
+
+      val currentAppContext = try {
+        appContext
+      } catch (e: Exception) {
+        shouldUnbind = true
+        failure = AudioRecordingServiceException("Binding with the expo-audio recording service failed: App context lost", e)
+        return@synchronized
+      }
+
+      // Assign binder & appContext before transitioning to BOUND and resuming the caller (upstream expo/expo#54104).
+      recordingServiceBinder = serviceBinder
+      serviceBinder.service.appContext = currentAppContext
+      transitionToState(ServiceBindingState.BOUND)
     }
 
-    val serviceBinder: AudioRecordingServiceBinder = binder as? AudioRecordingServiceBinder ?: run {
-      takeBindingContinuation()?.resumeWithException(AudioRecordingServiceException("Could not bind to the recording service - invalid binder type"))
-      transitionToState(ServiceBindingState.FAILED)
-      return
+    if (shouldUnbind) {
+      try {
+        unbind()
+      } catch (e: Exception) {
+        Log.w(TAG, "Failed to unbind recording service after invalid connection", e)
+      }
     }
-    transitionToState(ServiceBindingState.BOUND)
 
-    takeBindingContinuation()?.resume(Unit)
-    recordingServiceBinder = serviceBinder
-    serviceBinder.service.appContext = appContext
+    val error = failure
+    if (error != null) {
+      pendingContinuation?.resumeWithException(error)
+    } else {
+      pendingContinuation?.resume(Unit)
+    }
   }
 
   override fun onServiceDisconnected(componentName: ComponentName) {
@@ -160,5 +237,14 @@ class AudioRecordingServiceConnection(
 
   fun cleanup() {
     cancelBindingTimeout()
+  }
+
+  companion object {
+    fun forStream(
+      stream: WeakReference<AudioStream>,
+      appContext: AppContext
+    ): AudioRecordingServiceConnection {
+      return AudioRecordingServiceConnection(null, stream, appContext)
+    }
   }
 }

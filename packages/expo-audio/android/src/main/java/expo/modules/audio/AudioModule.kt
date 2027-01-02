@@ -69,6 +69,7 @@ class AudioModule : Module() {
 
   private val players = ConcurrentHashMap<String, AudioPlayer>()
   private val recorders = ConcurrentHashMap<String, AudioRecorder>()
+  private val streams = ConcurrentHashMap<String, AudioStream>()
   private val playlists = ConcurrentHashMap<String, AudioPlaylist>()
   private var shouldPlayInBackground = false
   private var audioEnabled = true
@@ -440,6 +441,10 @@ class AudioModule : Module() {
       recorder.useForegroundService = allowsBackgroundRecording
     }
 
+    streams.values.forEach { stream ->
+      stream.useForegroundService = allowsBackgroundRecording
+    }
+
     allLockScreenPlayables.forEach { playable ->
       playable.serviceConnection.playsInSilentMode = playsInSilentMode
       playable.serviceConnection.playbackServiceBinder?.service?.playsInSilentMode = playsInSilentMode
@@ -585,6 +590,11 @@ class AudioModule : Module() {
       recorders.values.forEach {
         it.stopRecording()
       }
+
+      streams.values.toList().forEach {
+        it.stop()
+      }
+      streams.clear()
       AudioPreloadManager.clearAll()
     }
   }
@@ -626,6 +636,16 @@ class AudioModule : Module() {
     ensureStarted()
     recorder.useForegroundService = allowsBackgroundRecording
     recorders[recorder.id] = recorder
+  }
+
+  internal fun registerStream(stream: AudioStream) {
+    ensureStarted()
+    stream.useForegroundService = allowsBackgroundRecording
+    val streamId = stream.id
+    stream.onRelease = {
+      streams.remove(streamId)
+    }
+    streams[streamId] = stream
   }
 
   internal fun pause(playable: Playable) {

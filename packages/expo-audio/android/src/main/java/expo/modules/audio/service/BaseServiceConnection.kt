@@ -92,7 +92,7 @@ abstract class BaseServiceConnection<T>(appContext: AppContext) : ServiceConnect
     super.onNullBinding(componentName)
   }
 
-  fun unbind() {
+  open fun unbind() {
     val shouldUnbind =
       bindingState == ServiceBindingState.BOUND || bindingState == ServiceBindingState.BINDING
 

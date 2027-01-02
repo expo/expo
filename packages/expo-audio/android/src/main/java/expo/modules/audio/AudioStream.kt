@@ -4,7 +4,9 @@ import android.Manifest
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.util.Log
 import androidx.annotation.RequiresPermission
+import expo.modules.audio.service.AudioRecordingServiceConnection
 import expo.modules.kotlin.AppContext
 import expo.modules.v2.legacyAppContextOrNull
 import io.github.expo.modules.v2.Event
@@ -12,16 +14,19 @@ import io.github.expo.modules.v2.ExpoSharedObject
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.SharedObject
 import io.github.expo.modules.v2.module
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
+import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
 
+private const val TAG = "AudioStream"
 private const val DEFAULT_BUFFER_DURATION_MS = 100
 private val FALLBACK_SAMPLE_RATES = intArrayOf(48000, 44100, 16000, 22050, 8000)
 
@@ -63,6 +68,17 @@ class AudioStream @JS constructor(
   private var audioRecord: AudioRecord? = null
   private var captureJob: Job? = null
   private val coroutineScope = CoroutineScope(Dispatchers.IO)
+  private val stateLock = Any()
+
+  @Volatile
+  var useForegroundService: Boolean = false
+
+  internal var onRelease: (() -> Unit)? = null
+
+  private val serviceConnectionDelegate = lazy {
+    AudioRecordingServiceConnection.forStream(WeakReference(this), module.appContext)
+  }
+  internal val serviceConnection by serviceConnectionDelegate
 
   var sampleRate: Int = 0
     private set
@@ -73,6 +89,10 @@ class AudioStream @JS constructor(
   var isStreaming: Boolean = false
     private set
 
+  private var isStarting: Boolean = false
+  private var isReleased: Boolean = false
+  private var stopRequestedDuringStart: Boolean = false
+
   // Incremented by each start(). A queued buffer event compares it to drop audio from a stopped session.
   @Volatile
   private var session: Int = 0
@@ -81,6 +101,10 @@ class AudioStream @JS constructor(
 
   private var fileWriter: AudioStreamFileWriter? = null
   private val fileWriterLock = Any()
+
+  init {
+    contextOrNull?.module<AudioModule>()?.registerStream(this)
+  }
 
   @JS("sampleRate")
   val sampleRateFromJS: Int
@@ -136,52 +160,190 @@ class AudioStream @JS constructor(
     stopFileRecording()
   }
 
-  @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-  fun start() {
-    if (isStreaming) {
-      return
-    }
-
-    val config = resolveAudioConfig()
-    val recorder = createAudioRecord(config)
-
-    try {
-      recorder.startRecording()
-    } catch (e: IllegalStateException) {
-      recorder.release()
-      throw AudioStreamInitializationException(
-        "Failed to start the audio stream. The microphone is likely held by another app or by the system"
-      )
-    }
-
-    sampleRate = config.sampleRate
-    channels = config.channelCount
-    audioRecord = recorder
-    startTimeNanos = System.nanoTime()
-    session += 1
-    isStreaming = true
-    emitStatus()
-
-    startCaptureLoop(recorder, config)
+  private fun isAbortedDuringStart(): Boolean = synchronized(stateLock) {
+    isReleased || stopRequestedDuringStart
   }
 
-  fun stop() {
-    if (!isStreaming) {
-      return
-    }
-    isStreaming = false
-    captureJob?.cancel()
-    captureJob = null
-    val recorder = audioRecord
-    audioRecord = null
+  private fun stopAndReleaseAudioRecord(recorder: AudioRecord) {
     try {
-      recorder?.stop()
+      recorder.stop()
     } catch (e: IllegalStateException) {
       // The recorder is not initialized, so there is nothing to stop. It still has to be released.
       appContext?.jsLogger?.warn("AudioStream: failed to stop the AudioRecord", e)
     } finally {
-      recorder?.release()
+      recorder.release()
     }
+  }
+
+  private suspend fun bindForegroundServiceIfPossible(): Boolean {
+    return try {
+      serviceConnection.bindWithService()
+      true
+    } catch (e: CancellationException) {
+      unregisterAndUnbindService()
+      throw e
+    } catch (e: SecurityException) {
+      Log.w(TAG, "Cannot bind foreground recording service (security/permission error); continuing in foreground", e)
+      appContext?.jsLogger?.warn("AudioStream: foreground recording service unavailable (security error); continuing in foreground", e)
+      unregisterAndUnbindService()
+      false
+    } catch (e: IllegalStateException) {
+      Log.w(TAG, "Cannot start foreground recording service from current app state; continuing in foreground", e)
+      appContext?.jsLogger?.warn("AudioStream: foreground recording service unavailable in current app state; continuing in foreground", e)
+      unregisterAndUnbindService()
+      false
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed to bind foreground recording service; continuing in foreground", e)
+      appContext?.jsLogger?.warn("AudioStream: failed to bind foreground recording service; continuing in foreground", e)
+      unregisterAndUnbindService()
+      false
+    }
+  }
+
+  private fun registerWithForegroundServiceIfPossible(): Boolean {
+    if (!serviceConnectionDelegate.isInitialized()) {
+      return false
+    }
+    return try {
+      val service = serviceConnection.recordingServiceBinder?.service ?: return false
+      service.registerStream(this)
+    } catch (e: SecurityException) {
+      Log.w(TAG, "Cannot promote foreground recording service (security error); continuing in foreground", e)
+      appContext?.jsLogger?.warn("AudioStream: foreground recording service promotion failed (security error); continuing in foreground", e)
+      false
+    } catch (e: IllegalStateException) {
+      Log.w(TAG, "Cannot promote foreground recording service from current app state; continuing in foreground", e)
+      appContext?.jsLogger?.warn("AudioStream: foreground recording service promotion unavailable; continuing in foreground", e)
+      false
+    } catch (e: Exception) {
+      Log.w(TAG, "Unexpected error registering AudioStream with foreground recording service", e)
+      appContext?.jsLogger?.warn("AudioStream: unexpected error registering stream with foreground recording service", e)
+      false
+    }
+  }
+
+  private fun unregisterAndUnbindService() {
+    if (!serviceConnectionDelegate.isInitialized()) {
+      return
+    }
+    try {
+      serviceConnection.recordingServiceBinder?.service?.unregisterStream(this)
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed to unregister AudioStream from foreground recording service", e)
+    } finally {
+      serviceConnection.unbind()
+    }
+  }
+
+  @RequiresPermission(Manifest.permission.RECORD_AUDIO)
+  suspend fun start() {
+    synchronized(stateLock) {
+      if (isStreaming || isStarting || isReleased) {
+        return
+      }
+      isStarting = true
+      stopRequestedDuringStart = false
+    }
+
+    var serviceBound = false
+    var recorder: AudioRecord? = null
+    try {
+      val config = resolveAudioConfig()
+
+      if (useForegroundService) {
+        serviceBound = bindForegroundServiceIfPossible()
+      }
+
+      if (isAbortedDuringStart()) {
+        if (serviceBound) {
+          unregisterAndUnbindService()
+        }
+        return
+      }
+
+      val createdRecorder = createAudioRecord(config)
+      recorder = createdRecorder
+
+      try {
+        createdRecorder.startRecording()
+      } catch (e: IllegalStateException) {
+        createdRecorder.release()
+        recorder = null
+        if (serviceBound) {
+          unregisterAndUnbindService()
+        }
+        throw AudioStreamInitializationException(
+          "Failed to start the audio stream. The microphone is likely held by another app or by the system"
+        )
+      }
+
+      if (isAbortedDuringStart()) {
+        stopAndReleaseAudioRecord(createdRecorder)
+        recorder = null
+        if (serviceBound) {
+          unregisterAndUnbindService()
+        }
+        return
+      }
+
+      synchronized(stateLock) {
+        sampleRate = config.sampleRate
+        channels = config.channelCount
+        audioRecord = createdRecorder
+        startTimeNanos = System.nanoTime()
+        session += 1
+        isStreaming = true
+      }
+      recorder = null
+
+      if (serviceBound) {
+        val registered = if (isStreaming) registerWithForegroundServiceIfPossible() else false
+        if (!registered || !isStreaming) {
+          unregisterAndUnbindService()
+        }
+      }
+
+      if (!isStreaming) {
+        return
+      }
+
+      emitStatus()
+      startCaptureLoop(createdRecorder, config)
+    } catch (e: Throwable) {
+      recorder?.let { stopAndReleaseAudioRecord(it) }
+      if (!isStreaming && serviceBound) {
+        unregisterAndUnbindService()
+      }
+      throw e
+    } finally {
+      synchronized(stateLock) {
+        isStarting = false
+      }
+    }
+  }
+
+  fun stop() {
+    val recorderToStop: AudioRecord?
+    val jobToCancel: Job?
+    val wasStreaming: Boolean
+    synchronized(stateLock) {
+      stopRequestedDuringStart = true
+      wasStreaming = isStreaming
+      isStreaming = false
+      jobToCancel = captureJob
+      captureJob = null
+      recorderToStop = audioRecord
+      audioRecord = null
+    }
+
+    unregisterAndUnbindService()
+
+    if (!wasStreaming) {
+      return
+    }
+
+    jobToCancel?.cancel()
+    recorderToStop?.let { stopAndReleaseAudioRecord(it) }
     emitStatus()
 
     // Auto-finalize any in-progress file recording.
@@ -315,11 +477,16 @@ class AudioStream @JS constructor(
 
   private fun startCaptureLoop(recorder: AudioRecord, config: ResolvedAudioConfig) {
     val captureSession = session
-    captureJob = coroutineScope.launch {
-      val readSizeBytes = config.readSize
+    synchronized(stateLock) {
+      if (!isStreaming || audioRecord !== recorder) {
+        return
+      }
+      captureJob = coroutineScope.launch {
+        val readSizeBytes = config.readSize
 
-      while (isActive && isStreaming) {
-        readAndEmit(recorder, readSizeBytes, config.channelCount, config.sampleRate, captureSession)
+        while (isActive && isStreaming) {
+          readAndEmit(recorder, readSizeBytes, config.channelCount, config.sampleRate, captureSession)
+        }
       }
     }
   }
@@ -377,7 +544,18 @@ class AudioStream @JS constructor(
 
   override fun sharedObjectDidRelease() {
     super.sharedObjectDidRelease()
+    synchronized(stateLock) {
+      isReleased = true
+      stopRequestedDuringStart = true
+    }
+    if (serviceConnectionDelegate.isInitialized()) {
+      serviceConnection.release()
+    }
     stop()
+    if (serviceConnectionDelegate.isInitialized()) {
+      serviceConnection.cleanup()
+    }
+    onRelease?.invoke()
     synchronized(fileWriterLock) {
       try {
         fileWriter?.finish()
