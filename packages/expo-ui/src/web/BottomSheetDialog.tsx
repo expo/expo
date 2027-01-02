@@ -249,32 +249,23 @@ const sheetCss = css`
 type BodyScrollLock = {
   count: number;
   overflow: string;
-  position: string;
-  top: string;
-  width: string;
-  scrollY: number;
 };
 
 let bodyScrollLock: BodyScrollLock | null = null;
 
+// Only `overflow: hidden`. Setting `position: fixed` on <body> (with a negative
+// `top` to keep the scroll offset) makes iOS Safari scroll the page when the
+// keyboard opens for a field inside the sheet, so the sheet and the page jump.
 function lockBodyScroll() {
   if (bodyScrollLock) {
     bodyScrollLock.count += 1;
     return unlockBodyScroll;
   }
-  const scrollY = window.scrollY;
   bodyScrollLock = {
     count: 1,
     overflow: document.body.style.overflow,
-    position: document.body.style.position,
-    top: document.body.style.top,
-    width: document.body.style.width,
-    scrollY,
   };
   document.body.style.overflow = 'hidden';
-  document.body.style.position = 'fixed';
-  document.body.style.top = `-${scrollY}px`;
-  document.body.style.width = '100%';
   return unlockBodyScroll;
 }
 
@@ -282,15 +273,9 @@ function unlockBodyScroll() {
   if (!bodyScrollLock) return;
   bodyScrollLock.count -= 1;
   if (bodyScrollLock.count > 0) return;
-  const { overflow, position, top, width, scrollY } = bodyScrollLock;
+  const { overflow } = bodyScrollLock;
   bodyScrollLock = null;
   document.body.style.overflow = overflow;
-  document.body.style.position = position;
-  document.body.style.top = top;
-  document.body.style.width = width;
-  if (scrollY) {
-    window.scrollTo(0, scrollY);
-  }
 }
 
 const SHEET_ROOT_ATTRIBUTE = 'data-expo-ui-bottom-sheet-root';
