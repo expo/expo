@@ -16,6 +16,8 @@ extension CNContact {
     CNContactDepartmentNameKey,
     CNContactJobTitleKey,
     CNContactPhoneticOrganizationNameKey,
+    CNContactBirthdayKey,
+    CNContactNonGregorianBirthdayKey,
     CNContactImageDataKey,
     CNContactEmailAddressesKey,
     CNContactPhoneNumbersKey,
