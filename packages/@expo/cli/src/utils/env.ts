@@ -47,6 +47,11 @@ class Env {
     return boolish('EXPO_NO_TELEMETRY', false);
   }
 
+  /** Disable telemetry (analytics) when set to 1 (https://donottrack.sh/) */
+  get DO_NOT_TRACK() {
+    return process.env.DO_NOT_TRACK === '1';
+  }
+
   /** Disable detaching telemetry to separate process */
   get EXPO_NO_TELEMETRY_DETACH() {
     return boolish('EXPO_NO_TELEMETRY_DETACH', false);
